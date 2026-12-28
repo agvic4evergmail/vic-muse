@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "releasedAt": "2026-12-28T00:00:00Z",
+  "downloadPage": "https://viccry.id/vic-muse/",
+  "macDmg": "./downloads/VIC-MUSE-1.0.0-mac-arm64.dmg",
+  "macZip": "./downloads/VIC-MUSE-1.0.0-mac-arm64.zip",
+  "winExe": "./downloads/VIC-MUSE-1.0.0-win-x64.exe",
+  "winZip": "./downloads/VIC-MUSE-1.0.0-win-x64.zip",
+  "notes": "Rilis awal VIC MUSE: Multi-akun tanpa batas, Monitor Kinerja CPU/RAM, dan Integrasi HMA VPN."
+}

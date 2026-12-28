@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VIC MUSE — Multi-Account Muse AI + HMA VPN</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / Control Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">VM</div>
+        <div class="brand-text">
+          <span class="brand-title">VIC MUSE</span>
+          <span id="accountCountSub" class="brand-sub">10 Akun</span>
+        </div>
+      </div>
+
+      <!-- Layout Switcher -->
+      <div class="layout-controls" role="group" aria-label="Mode Tampilan">
+        <button class="btn-seg active" data-mode="tabs" title="Mode Tab (Cmd/Ctrl + 1..9)">Tab</button>
+        <button class="btn-seg" data-mode="grid" data-preset="2x2" title="Tampilkan 4 akun per halaman">2×2</button>
+        <button class="btn-seg" data-mode="grid" data-preset="3x2" title="Tampilkan 6 akun per halaman">3×2</button>
+        <button class="btn-seg" data-mode="grid" data-preset="4x2" title="Tampilkan 8 akun per halaman">4×2</button>
+        <button class="btn-seg" data-mode="grid" data-preset="5x2" title="Tampilkan 10 akun per halaman">5×2</button>
+      </div>
+
+      <!-- Grid Pagination -->
+      <div id="gridPager" class="grid-pager hidden">
+        <button id="prevPageBtn" class="btn-icon" title="Halaman sebelumnya">‹</button>
+        <span id="gridPageLabel" class="grid-page-label">1–4 / 10</span>
+        <button id="nextPageBtn" class="btn-icon" title="Halaman berikutnya">›</button>
+      </div>
+
+      <div class="topbar-spacer"></div>
+
+      <!-- Live Device Performance Pill -->
+      <button id="perfWidget" class="perf-widget health-good" title="Klik untuk melihat detail kinerja & batas laptop/komputer">
+        <span id="perfDot" class="perf-dot"></span>
+        <div class="perf-info">
+          <span id="perfPrimaryText" class="perf-primary">CPU --% · RAM --%</span>
+          <span id="perfMetaText" class="perf-meta">App -- MB · Aktif 0/10</span>
+        </div>
+      </button>
+
+      <!-- HMA VPN Status Widget -->
+      <div id="vpnWidget" class="vpn-widget status-checking" title="Status HMA VPN & IP publik">
+        <span id="vpnDot" class="vpn-dot"></span>
+        <div class="vpn-info">
+          <span id="vpnStatusText" class="vpn-status-text">Mengecek HMA VPN...</span>
+          <span id="vpnMetaText" class="vpn-meta-text">Mengambil IP publik</span>
+        </div>
+        <button id="refreshVpnBtn" class="btn-chip" title="Refresh status IP & VPN">↻</button>
+        <button id="openHmaBtn" class="btn-chip btn-hma" title="Buka aplikasi HMA VPN di sistem">HMA</button>
+      </div>
+
+      <!-- Global Actions -->
+      <div class="global-actions">
+        <button id="loadAllBtn" class="btn-secondary" title="Muat semua akun yang belum aktif">Muat Semua</button>
+        <button id="settingsBtn" class="btn-icon" title="Pengaturan VIC MUSE">⚙</button>
+      </div>
+    </header>
+
+    <!-- Account Tab Strip (includes + Tambah Akun button) -->
+    <nav id="tabStrip" class="tab-strip" aria-label="Daftar Akun Muse AI"></nav>
+
+    <!-- Auto-Update Notification Banner -->
+    <div id="updateBanner" class="update-banner hidden">
+      <div id="updateBannerMsg" class="update-banner-msg">
+        <strong>🚀 Update Tersedia:</strong> Versi baru VIC MUSE siap diunduh dari viccry.id/vic-muse.
+      </div>
+      <div class="vpn-guard-actions">
+        <button id="downloadUpdateBtn" class="btn-primary-sm">Download Update</button>
+        <button id="openUpdatePageBtn" class="btn-secondary-sm">Buka viccry.id/vic-muse</button>
+        <button id="dismissUpdateBtn" class="btn-ghost-sm">Nanti</button>
+      </div>
+    </div>
+
+    <!-- VPN Guard Alert Banner -->
+    <div id="vpnGuardBanner" class="vpn-guard-banner hidden">
+      <div class="vpn-guard-msg">
+        <strong>⚠ VPN Guard Aktif:</strong> HMA VPN belum terdeteksi aktif (IP belum berubah dari IP asli). Nyalakan HMA VPN terlebih dahulu agar semua akun aman di balik IP VPN.
+      </div>
+      <div class="vpn-guard-actions">
+        <button id="bannerOpenHmaBtn" class="btn-primary-sm">Buka HMA VPN</button>
+        <button id="bannerRecheckBtn" class="btn-secondary-sm">Cek Ulang IP</button>
+        <button id="bannerBypassBtn" class="btn-ghost-sm">Lanjutkan Saja</button>
+      </div>
+    </div>
+
+    <!-- Main Workspace holding persistent isolated webviews -->
+    <main id="workspace" class="workspace mode-tabs"></main>
+
+    <!-- Performance Monitor Popover -->
+    <aside id="perfPanel" class="perf-panel hidden" aria-label="Monitor Kinerja Device">
+      <div class="perf-panel-header">
+        <div>
+          <h3>Monitor Kinerja Device</h3>
+          <span id="perfCpuModel" class="perf-cpu-model">Memuat spesifikasi...</span>
+        </div>
+        <button id="closePerfBtn" class="btn-icon">✕</button>
+      </div>
+
+      <div class="perf-metrics-grid">
+        <div class="perf-card">
+          <div class="perf-card-top">
+            <span>CPU Sistem</span>
+            <strong id="perfCpuVal">--%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="perfCpuBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="perfCpuSub" class="perf-card-sub">-- Core · App --%</div>
+        </div>
+
+        <div class="perf-card">
+          <div class="perf-card-top">
+            <span>RAM Sistem</span>
+            <strong id="perfRamVal">--%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="perfRamBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="perfRamSub" class="perf-card-sub">-- / -- GB (Sisa -- GB)</div>
+        </div>
+      </div>
+
+      <div class="perf-stats-row">
+        <div class="perf-stat-item">
+          <span class="perf-stat-label">RAM VIC MUSE</span>
+          <strong id="perfAppMemVal">-- MB</strong>
+        </div>
+        <div class="perf-stat-item">
+          <span class="perf-stat-label">Akun Aktif</span>
+          <strong id="perfActiveTabsVal">0 / 10</strong>
+        </div>
+        <div class="perf-stat-item">
+          <span class="perf-stat-label">Proses App</span>
+          <strong id="perfProcVal">--</strong>
+        </div>
+        <div class="perf-stat-item">
+          <span class="perf-stat-label">Estimasi Batas</span>
+          <strong id="perfEstLimitVal">~-- akun</strong>
+        </div>
+      </div>
+
+      <div id="perfAdviceBox" class="perf-advice health-good">
+        Memantau kinerja perangkat secara real-time...
+      </div>
+
+      <div class="perf-panel-actions">
+        <button id="sleepInactiveBtn" class="btn-secondary-sm" title="Bebaskan RAM dari tab yang tidak sedang tampil tanpa logout">💤 Tidurkan Tab Lain (Hemat RAM)</button>
+        <button id="addAccountFromPerfBtn" class="btn-primary-sm">+ Tambah Akun</button>
+      </div>
+    </aside>
+
+    <!-- Status Toast -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Pengaturan VIC MUSE</h2>
+        <button id="closeSettingsBtn" class="btn-icon">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <section class="settings-section">
+          <h3>Website Target (Muse AI)</h3>
+          <label class="field-label" for="targetUrlInput">URL Default untuk semua akun</label>
+          <div class="input-row">
+            <input id="targetUrlInput" type="url" class="text-input" placeholder="https://muse.ai" />
+          </div>
+          <p class="field-hint">Ubah URL ini jika platform Muse AI yang kamu gunakan memakai domain lain.</p>
+        </section>
+
+        <section class="settings-section">
+          <h3>Integrasi HMA VPN &amp; Performa</h3>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">Aktifkan VPN Guard</div>
+              <div class="toggle-desc">Tampilkan peringatan jika IP belum berubah dari IP asli / HMA VPN belum terdeteksi.</div>
+            </div>
+            <input id="vpnGuardToggle" type="checkbox" class="switch-input" />
+          </div>
+
+          <div class="home-ip-box">
+            <div>
+              <div class="toggle-title">Baseline IP Asli (Tanpa VPN)</div>
+              <div id="homeIpDisplay" class="toggle-desc">Belum disetel</div>
+            </div>
+            <div class="home-ip-actions">
+              <button id="setHomeIpBtn" class="btn-secondary-sm">Simpan IP Saat Ini sbg IP Asli</button>
+              <button id="clearHomeIpBtn" class="btn-ghost-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">Auto-Load Semua Akun Saat Aplikasi Dibuka</div>
+              <div class="toggle-desc">Jika dimatikan, akun dimuat saat tab dibuka (sangat disarankan jika akun &gt; 10 agar hemat RAM).</div>
+            </div>
+            <input id="autoLoadAllToggle" type="checkbox" class="switch-input" />
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <div class="section-header-row">
+            <h3 id="accountSettingsHeading">Daftar Akun (10 Akun)</h3>
+            <div class="batch-add-actions">
+              <button id="add1AccBtn" class="btn-secondary-sm">+1 Akun</button>
+              <button id="add5AccBtn" class="btn-secondary-sm">+5 Akun</button>
+              <button id="add10AccBtn" class="btn-secondary-sm">+10 Akun</button>
+            </div>
+          </div>
+          <div id="accountSettingsList" class="account-settings-list"></div>
+        </section>
+
+        <section class="settings-section">
+          <h3>Update Aplikasi</h3>
+          <div class="home-ip-box">
+            <div>
+              <div class="toggle-title">Versi VIC MUSE Saat Ini</div>
+              <div id="appVersionDisplay" class="toggle-desc">v1.0.0</div>
+            </div>
+            <button id="checkUpdateBtn" class="btn-secondary-sm">Cek Update dari viccry.id</button>
+          </div>
+        </section>
+
+        <section class="settings-section danger-section">
+          <h3>Reset Sesi</h3>
+          <div class="danger-row">
+            <span>Hapus semua cookies &amp; logout seluruh akun sekaligus.</span>
+            <button id="clearAllSessionsBtn" class="btn-danger-sm">Logout Semua Akun</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-footer">
+        <button id="cancelSettingsBtn" class="btn-ghost">Batal</button>
+        <button id="saveSettingsBtn" class="btn-primary">Simpan Pengaturan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

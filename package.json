@@ -1,0 +1,57 @@
+{
+  "name": "vic-muse",
+  "version": "1.0.0",
+  "description": "VIC MUSE — Multi-Account Manager (10 Akun Muse AI) dengan Integrasi Monitor HMA VPN",
+  "main": "src/main.js",
+  "author": "viccry.id",
+  "license": "MIT",
+  "scripts": {
+    "start": "node scripts/start.js",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win --x64",
+    "build:win-nsis": "electron-builder --win nsis --x64",
+    "build:all": "electron-builder --mac && electron-builder --win --x64",
+    "release": "node scripts/release.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "id.viccry.vicmuse",
+    "productName": "VIC MUSE",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "artifactName": "VIC-MUSE-${version}-mac-${arch}.${ext}",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "signAndEditExecutable": false,
+      "artifactName": "VIC-MUSE-${version}-win-${arch}.${ext}",
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  }
+}
