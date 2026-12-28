@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VIC MUSE by VICCRY.ID — Aplikasi Multi-Akun Muse AI + HMA VPN</title>
-  <meta name="description" content="VIC MUSE adalah aplikasi desktop untuk login 10, 20, hingga puluhan akun Muse AI secara bersamaan dengan sesi terisolasi, monitor HMA VPN, monitor kinerja CPU/RAM real-time, dan auto-update." />
+  <meta name="description"
+    content="VIC MUSE adalah aplikasi desktop untuk login 10, 20, hingga puluhan akun Muse AI secara bersamaan dengan sesi terisolasi, monitor HMA VPN, monitor kinerja CPU/RAM real-time, dan auto-update." />
   <link rel="icon" type="image/png" href="./assets/logo.png" />
   <style>
     :root {
@@ -21,8 +23,15 @@
       --amber: #f59e0b;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
@@ -187,7 +196,9 @@
       font-size: 15.5px;
     }
 
-    .subtitle strong { color: var(--text); }
+    .subtitle strong {
+      color: var(--text);
+    }
 
     .downloads {
       display: flex;
@@ -382,7 +393,8 @@
       font-size: 13.5px;
     }
 
-    th, td {
+    th,
+    td {
       padding: 14px 18px;
       text-align: left;
       border-bottom: 1px solid var(--border);
@@ -396,9 +408,17 @@
       letter-spacing: 0.5px;
     }
 
-    tr:last-child td { border-bottom: none; }
-    td { color: var(--muted); }
-    td strong { color: var(--text); }
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    td {
+      color: var(--muted);
+    }
+
+    td strong {
+      color: var(--text);
+    }
 
     /* Steps */
     .steps-grid {
@@ -436,6 +456,100 @@
     .step-card p {
       font-size: 13px;
       color: var(--muted);
+    }
+
+    /* Soft-Selling Offer Section */
+    .offer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .offer-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .offer-card:hover {
+      border-color: rgba(34, 197, 94, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .offer-card.featured {
+      border-color: rgba(239, 68, 68, 0.5);
+      background: linear-gradient(180deg, rgba(185, 28, 28, 0.1) 0%, var(--surface) 100%);
+    }
+
+    .offer-tag {
+      display: inline-block;
+      align-self: flex-start;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .offer-card.featured .offer-tag {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .offer-price {
+      font-size: 28px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.5px;
+    }
+
+    .offer-price span {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .offer-desc {
+      font-size: 13.5px;
+      color: var(--muted);
+      flex: 1;
+    }
+
+    .btn-wa {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #16a34a, #22c55e);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13.5px;
+      margin-top: 6px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-wa:hover {
+      transform: translateY(-1px);
+      opacity: 0.95;
+    }
+
+    .offer-note {
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+      text-align: center;
     }
 
     /* FAQ */
@@ -497,11 +611,17 @@
     }
 
     @media (max-width: 760px) {
-      .nav-links { display: none; }
-      .about-box { grid-template-columns: 1fr; }
+      .nav-links {
+        display: none;
+      }
+
+      .about-box {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
+
 <body>
   <header class="navbar">
     <div class="nav-inner">
@@ -517,10 +637,10 @@
       <nav class="nav-links">
         <a href="#tentang">Tentang</a>
         <a href="#fitur">Fitur Lengkap</a>
-        <a href="#kapasitas">Kapasitas RAM</a>
+        <a href="#penawaran">Key HMA &amp; Akun</a>
         <a href="#panduan">Cara Pakai</a>
         <a href="#faq">FAQ</a>
-        <a href="#download" class="nav-cta">Download</a>
+        <a href="#download" class="nav-cta">Download Gratis</a>
       </nav>
     </div>
   </header>
@@ -534,7 +654,9 @@
       <div id="versionBadge" class="badge">v1.0.0 • viccry.id/vic-muse</div>
       <h1>VIC MUSE</h1>
       <p class="subtitle">
-        Aplikasi desktop profesional dari <strong>VICCRY.ID</strong> untuk login <strong>10, 20, hingga puluhan akun Muse AI secara bersamaan</strong> dalam satu jendela — terisolasi penuh, terlindungi di balik <strong>HMA VPN</strong>, lengkap dengan <strong>Monitor Kinerja CPU/RAM</strong> &amp; <strong>Auto-Update</strong>.
+        Aplikasi desktop profesional dari <strong>VICCRY.ID</strong> untuk login <strong>10, 20, hingga puluhan akun
+          Muse AI secara bersamaan</strong> dalam satu jendela — terisolasi penuh, terlindungi di balik <strong>HMA
+          VPN</strong>, lengkap dengan <strong>Monitor Kinerja CPU/RAM</strong> &amp; <strong>Auto-Update</strong>.
       </p>
 
       <div class="downloads">
@@ -548,9 +670,11 @@
           ⬇ Windows Portable (.zip)
         </a>
       </div>
-      <div id="releaseMeta" class="meta">Support macOS (Apple Silicon) &amp; Windows 10/11 64-bit • Auto-Update Aktif</div>
+      <div id="releaseMeta" class="meta">Support macOS (Apple Silicon) &amp; Windows 10/11 64-bit • Auto-Update Aktif
+      </div>
 
       <div class="highlights">
+        <span class="pill">✨ Aplikasi 100% Gratis</span>
         <span class="pill">🔐 Sesi Akun Terisolasi Total</span>
         <span class="pill">➕ Tambah Akun Tanpa Batas</span>
         <span class="pill">🧩 Mode Tab &amp; Grid 2×2 s/d 5×2</span>
@@ -565,20 +689,29 @@
       <div class="section-head">
         <span class="section-tag">Tentang Aplikasi</span>
         <h2>Kenapa Menggunakan VIC MUSE?</h2>
-        <p>Mengelola banyak akun Muse AI sekaligus di browser biasa membuat cookies bentrok, jendela berantakan, dan RAM cepat penuh. VIC MUSE menyatukan semuanya dalam satu workspace desktop yang rapi, aman, dan hemat sumber daya.</p>
+        <p>Mengelola banyak akun Muse AI sekaligus di browser biasa membuat cookies bentrok, jendela berantakan, dan RAM
+          cepat penuh. VIC MUSE menyatukan semuanya dalam satu workspace desktop yang rapi, aman, dan hemat sumber daya.
+        </p>
       </div>
       <div class="about-box">
         <div>
           <h3 style="font-size: 18px; margin-bottom: 10px;">Satu Aplikasi, Banyak Akun, Tetap Login</h3>
           <p style="color: var(--muted); font-size: 14px;">
-            Setiap akun di VIC MUSE berjalan pada partisi penyimpanan terpisah (<code>persist:vic-muse-&lt;id&gt;</code>), sehingga cookies, localStorage, dan sesi login OAuth (Google/Apple/Email) tidak akan pernah saling menimpa. Bahkan setelah aplikasi ditutup atau di-update, seluruh sesi login tetap tersimpan aman.
+            Setiap akun di VIC MUSE berjalan pada partisi penyimpanan terpisah
+            (<code>persist:vic-muse-&lt;id&gt;</code>), sehingga cookies, localStorage, dan sesi login OAuth
+            (Google/Apple/Email) tidak akan pernah saling menimpa. Bahkan setelah aplikasi ditutup atau di-update,
+            seluruh sesi login tetap tersimpan aman.
           </p>
         </div>
         <ul class="about-list">
-          <li><span class="check">✓</span><span>Tidak perlu repot membuat puluhan profil Chrome atau Incognito berulang kali.</span></li>
-          <li><span class="check">✓</span><span>Beralih dari mode Tab ke Grid (4, 6, 8, atau 10 layar) tanpa me-reload halaman.</span></li>
-          <li><span class="check">✓</span><span>Langsung tahu status IP &amp; negara HMA VPN sebelum akun dimuat.</span></li>
-          <li><span class="check">✓</span><span>Kendali penuh atas performa laptop/PC dengan indikator batas aman RAM &amp; tombol Tidurkan Tab.</span></li>
+          <li><span class="check">✓</span><span>Tidak perlu repot membuat puluhan profil Chrome atau Incognito berulang
+              kali.</span></li>
+          <li><span class="check">✓</span><span>Beralih dari mode Tab ke Grid (4, 6, 8, atau 10 layar) tanpa me-reload
+              halaman.</span></li>
+          <li><span class="check">✓</span><span>Langsung tahu status IP &amp; negara HMA VPN sebelum akun dimuat.</span>
+          </li>
+          <li><span class="check">✓</span><span>Kendali penuh atas performa laptop/PC dengan indikator batas aman RAM
+              &amp; tombol Tidurkan Tab.</span></li>
         </ul>
       </div>
     </section>
@@ -588,56 +721,76 @@
       <div class="section-head">
         <span class="section-tag">Fitur Lengkap</span>
         <h2>Semua yang Kamu Butuhkan untuk Multi-Akun</h2>
-        <p>Dirancang khusus untuk produktivitas tinggi di macOS dan Windows dengan kendali penuh atas sesi, keamanan VPN, dan kinerja perangkat.</p>
+        <p>Dirancang khusus untuk produktivitas tinggi di macOS dan Windows dengan kendali penuh atas sesi, keamanan
+          VPN, dan kinerja perangkat.</p>
       </div>
 
       <div class="grid">
         <div class="card">
           <div class="card-icon">🔐</div>
           <h3>Multi-Akun Tanpa Batas</h3>
-          <p>Mulai dari 10 akun default dan bisa ditambah kapan saja lewat tombol <strong>+ Tambah Akun</strong> atau tambah massal (<strong>+1 / +5 / +10 Akun</strong>) di Pengaturan. Setiap akun punya partisi <code>persist</code> terpisah.</p>
+          <p>Mulai dari 10 akun default dan bisa ditambah kapan saja lewat tombol <strong>+ Tambah Akun</strong> atau
+            tambah massal (<strong>+1 / +5 / +10 Akun</strong>) di Pengaturan. Setiap akun punya partisi
+            <code>persist</code> terpisah.
+          </p>
         </div>
 
         <div class="card">
           <div class="card-icon">🧩</div>
           <h3>Mode Tab &amp; Split-Screen Grid</h3>
-          <p>Pilih tampilan <strong>Tab penuh</strong> untuk fokus 1 akun, atau mode <strong>Grid 2×2 (4)</strong>, <strong>3×2 (6)</strong>, <strong>4×2 (8)</strong>, hingga <strong>5×2 (10 akun per halaman)</strong> dengan navigasi halaman otomatis tanpa me-reload sesi.</p>
+          <p>Pilih tampilan <strong>Tab penuh</strong> untuk fokus 1 akun, atau mode <strong>Grid 2×2 (4)</strong>,
+            <strong>3×2 (6)</strong>, <strong>4×2 (8)</strong>, hingga <strong>5×2 (10 akun per halaman)</strong> dengan
+            navigasi halaman otomatis tanpa me-reload sesi.
+          </p>
         </div>
 
         <div class="card">
           <div class="card-icon">📊</div>
           <h3>Monitor Kinerja Device Real-Time</h3>
-          <p>Pantau <strong>CPU sistem (%)</strong>, <strong>RAM terpakai &amp; sisa (GB)</strong>, <strong>RAM khusus VIC MUSE</strong>, jumlah proses aktif, serta <strong>estimasi batas aman akun aktif</strong> dengan indikator warna Hijau, Kuning, dan Merah.</p>
+          <p>Pantau <strong>CPU sistem (%)</strong>, <strong>RAM terpakai &amp; sisa (GB)</strong>, <strong>RAM khusus
+              VIC MUSE</strong>, jumlah proses aktif, serta <strong>estimasi batas aman akun aktif</strong> dengan
+            indikator warna Hijau, Kuning, dan Merah.</p>
         </div>
 
         <div class="card">
           <div class="card-icon">💤</div>
           <h3>Tidurkan Tab (Hemat RAM)</h3>
-          <p>Punya 20–50 akun? Klik tombol <strong>💤 Tidurkan Tab</strong> per-akun atau <strong>Tidurkan Tab Lain</strong> di panel monitor untuk membebaskan RAM secara instan <strong>tanpa logout</strong>. Klik tab lagi kapan saja untuk membangunkannya.</p>
+          <p>Punya 20–50 akun? Klik tombol <strong>💤 Tidurkan Tab</strong> per-akun atau <strong>Tidurkan Tab
+              Lain</strong> di panel monitor untuk membebaskan RAM secara instan <strong>tanpa logout</strong>. Klik tab
+            lagi kapan saja untuk membangunkannya.</p>
         </div>
 
         <div class="card">
           <div class="card-icon">🛡</div>
           <h3>Monitor HMA VPN &amp; VPN Guard</h3>
-          <p>Menampilkan IP publik, negara, kota, ISP, dan status proses HMA VPN secara berkala. Dilengkapi tombol pintas buka aplikasi <strong>HMA VPN</strong>, fitur <strong>Simpan IP Asli</strong>, serta <strong>VPN Guard</strong> untuk mencegah kebocoran IP asli.</p>
+          <p>Menampilkan IP publik, negara, kota, ISP, dan status proses HMA VPN secara berkala. Dilengkapi tombol
+            pintas buka aplikasi <strong>HMA VPN</strong>, fitur <strong>Simpan IP Asli</strong>, serta <strong>VPN
+              Guard</strong> untuk mencegah kebocoran IP asli.</p>
         </div>
 
         <div class="card">
           <div class="card-icon">🚀</div>
           <h3>Auto-Update di Dalam Aplikasi</h3>
-          <p>Otomatis memeriksa versi terbaru dari <code>viccry.id/vic-muse</code>. Di <strong>Windows (.exe)</strong> mendukung download &amp; install otomatis + restart; di <strong>macOS</strong> mendukung download <code>.dmg</code> dengan progress bar langsung di dalam aplikasi.</p>
+          <p>Otomatis memeriksa versi terbaru dari <code>viccry.id/vic-muse</code>. Di <strong>Windows (.exe)</strong>
+            mendukung download &amp; install otomatis + restart; di <strong>macOS</strong> mendukung download
+            <code>.dmg</code> dengan progress bar langsung di dalam aplikasi.
+          </p>
         </div>
 
         <div class="card">
           <div class="card-icon">⚙</div>
           <h3>URL Fleksibel &amp; Popup OAuth Aman</h3>
-          <p>URL default diarahkan ke <code>https://muse.ai</code> dan bisa diganti kapan saja secara global maupun per-akun. Login via popup (Google/Apple/SSO) otomatis tetap berada di partisi akun masing-masing.</p>
+          <p>URL default diarahkan ke <code>https://muse.ai</code> dan bisa diganti kapan saja secara global maupun
+            per-akun. Login via popup (Google/Apple/SSO) otomatis tetap berada di partisi akun masing-masing.</p>
         </div>
 
         <div class="card">
           <div class="card-icon">⌨️</div>
           <h3>Navigasi &amp; Shortcut Cepat</h3>
-          <p>Berpindah cepat antar akun memakai shortcut keyboard <code>Cmd/Ctrl + 1..9</code> dan <code>Cmd/Ctrl + 0</code>, plus toolbar mandiri di tiap akun (Back, Reload, Home, Address Bar, Tidurkan, Maximize, Logout).</p>
+          <p>Berpindah cepat antar akun memakai shortcut keyboard <code>Cmd/Ctrl + 1..9</code> dan
+            <code>Cmd/Ctrl + 0</code>, plus toolbar mandiri di tiap akun (Back, Reload, Home, Address Bar, Tidurkan,
+            Maximize, Logout).
+          </p>
         </div>
       </div>
     </section>
@@ -647,7 +800,8 @@
       <div class="section-head">
         <span class="section-tag">Panduan Performa</span>
         <h2>Estimasi Kapasitas Perangkat</h2>
-        <p>Jumlah akun tersimpan tidak terbatas, namun jumlah akun yang <strong>aktif bersamaan</strong> bergantung pada kapasitas RAM perangkat kamu (rata-rata ~300 MB per tab aktif).</p>
+        <p>Jumlah akun tersimpan tidak terbatas, namun jumlah akun yang <strong>aktif bersamaan</strong> bergantung pada
+          kapasitas RAM perangkat kamu (rata-rata ~300 MB per tab aktif).</p>
       </div>
       <div class="table-wrap">
         <table>
@@ -693,24 +847,73 @@
         <div class="step-card">
           <span class="step-num">1</span>
           <h3>Nyalakan HMA VPN</h3>
-          <p>Buka aplikasi <strong>HMA VPN</strong> dengan lisensi resmi kamu, lalu sambungkan ke server negara yang diinginkan.</p>
+          <p>Buka aplikasi <strong>HMA VPN</strong> dengan lisensi resmi kamu, lalu sambungkan ke server negara yang
+            diinginkan.</p>
         </div>
         <div class="step-card">
           <span class="step-num">2</span>
           <h3>Install &amp; Buka VIC MUSE</h3>
-          <p>Download versi macOS (<code>.dmg</code>) atau Windows (<code>.exe</code> / <code>.zip</code>) di atas lalu buka aplikasinya.</p>
+          <p>Download versi macOS (<code>.dmg</code>) atau Windows (<code>.exe</code> / <code>.zip</code>) di atas lalu
+            buka aplikasinya.</p>
         </div>
         <div class="step-card">
           <span class="step-num">3</span>
           <h3>Pastikan Status VPN Hijau</h3>
-          <p>Cek indikator <strong>HMA VPN</strong> di pojok kanan atas untuk memastikan IP &amp; negara sudah sesuai VPN (aktifkan VPN Guard jika perlu).</p>
+          <p>Cek indikator <strong>HMA VPN</strong> di pojok kanan atas untuk memastikan IP &amp; negara sudah sesuai
+            VPN (aktifkan VPN Guard jika perlu).</p>
         </div>
         <div class="step-card">
           <span class="step-num">4</span>
           <h3>Login Semua Akun Muse AI</h3>
-          <p>Login di masing-masing tab (tambah akun baru lewat tombol <strong>+ Tambah Akun</strong>) dan pantau CPU/RAM dari header.</p>
+          <p>Login di masing-masing tab (tambah akun baru lewat tombol <strong>+ Tambah Akun</strong>) dan pantau
+            CPU/RAM dari header.</p>
         </div>
       </div>
+    </section>
+
+    <!-- Penawaran Soft-Selling -->
+    <section id="penawaran" class="section">
+      <div class="section-head">
+        <span class="section-tag">Aplikasi 100% Gratis • Kebutuhan Pendukung</span>
+        <h2>Butuh Key HMA VPN atau Akun Muse.ai?</h2>
+        <p>Aplikasi <strong>VIC MUSE</strong> bisa kamu download dan pakai <strong>gratis selamanya</strong>. Kalau belum punya lisensi HMA VPN atau butuh tambahan akun Muse.ai siap pakai, kami juga menyediakan akses cepat via WhatsApp:</p>
+      </div>
+
+      <div class="offer-grid">
+        <div class="offer-card">
+          <span class="offer-tag">VPN Proteksi</span>
+          <h3>Aktivasi Key HMA VPN</h3>
+          <div class="offer-price">Rp 10.000 <span>/ 20–30 hari</span></div>
+          <p class="offer-desc">Key aktivasi HMA VPN siap pakai untuk melindungi seluruh akun Muse.ai kamu di dalam aplikasi VIC MUSE.</p>
+          <a class="btn-wa" href="https://wa.me/6281225317800?text=saya%20pengguna%20VIC%20MUSE%20mau%20beli%20key%20hma%20atau%20akun%20muse%20mas%20bro" target="_blank" rel="noopener">
+            💬 Order via WhatsApp
+          </a>
+        </div>
+
+        <div class="offer-card">
+          <span class="offer-tag">Starter</span>
+          <h3>Akun Muse.ai 1 Billion Token</h3>
+          <div class="offer-price">Rp 5.000 <span>/ akun</span></div>
+          <p class="offer-desc">Cocok untuk coba-coba atau menambah stok akun Muse.ai kamu dengan kuota <strong>1 Billion Token</strong> siap login.</p>
+          <a class="btn-wa" href="https://wa.me/6281225317800?text=saya%20pengguna%20VIC%20MUSE%20mau%20beli%20key%20hma%20atau%20akun%20muse%20mas%20bro" target="_blank" rel="noopener">
+            💬 Order via WhatsApp
+          </a>
+        </div>
+
+        <div class="offer-card featured">
+          <span class="offer-tag">🔥 Paling Hemat</span>
+          <h3>Akun Muse.ai 30 Billion Token</h3>
+          <div class="offer-price">Rp 60.000 <span>/ akun</span></div>
+          <p class="offer-desc">Kuota jumbo <strong>30 Billion Token</strong> untuk pemakaian intensif jangka panjang — jauh lebih hemat untuk power user VIC MUSE.</p>
+          <a class="btn-wa" href="https://wa.me/6281225317800?text=saya%20pengguna%20VIC%20MUSE%20mau%20beli%20key%20hma%20atau%20akun%20muse%20mas%20bro" target="_blank" rel="noopener">
+            💬 Order via WhatsApp
+          </a>
+        </div>
+      </div>
+
+      <p class="offer-note">
+        Transaksi langsung via WhatsApp ke <strong>0812-2531-7800</strong> • Proses cepat &amp; ramah.
+      </p>
     </section>
 
     <!-- FAQ -->
@@ -722,15 +925,21 @@
       <div class="faq-list">
         <div class="faq-item">
           <h4>Saat pertama kali membuka di macOS muncul peringatan keamanan, bagaimana caranya?</h4>
-          <p>Klik kanan pada aplikasi <strong>VIC MUSE.app</strong> → pilih <strong>Open</strong> → klik <strong>Open</strong>. Jika masih terblokir, buka <em>System Settings → Privacy &amp; Security</em> lalu klik <strong>Open Anyway</strong>.</p>
+          <p>Klik kanan pada aplikasi <strong>VIC MUSE.app</strong> → pilih <strong>Open</strong> → klik
+            <strong>Open</strong>. Jika masih terblokir, buka <em>System Settings → Privacy &amp; Security</em> lalu
+            klik <strong>Open Anyway</strong>.
+          </p>
         </div>
         <div class="faq-item">
           <h4>Di Windows muncul layar biru "Windows protected your PC" (SmartScreen)?</h4>
-          <p>Ini normal untuk aplikasi baru tanpa sertifikat berbayar. Cukup klik <strong>More info</strong> lalu klik <strong>Run anyway</strong> untuk melanjutkan instalasi.</p>
+          <p>Ini normal untuk aplikasi baru tanpa sertifikat berbayar. Cukup klik <strong>More info</strong> lalu klik
+            <strong>Run anyway</strong> untuk melanjutkan instalasi.
+          </p>
         </div>
         <div class="faq-item">
           <h4>Apakah sesi login 10+ akun akan hilang saat saya update aplikasi atau menidurkan tab?</h4>
-          <p><strong>Tidak.</strong> Seluruh cookies dan sesi login disimpan di direktori data lokal sistem operasi, sehingga tetap aman saat kamu menidurkan tab maupun saat aplikasi di-update ke versi terbaru.</p>
+          <p><strong>Tidak.</strong> Seluruh cookies dan sesi login disimpan di direktori data lokal sistem operasi,
+            sehingga tetap aman saat kamu menidurkan tab maupun saat aplikasi di-update ke versi terbaru.</p>
         </div>
       </div>
     </section>
@@ -762,7 +971,8 @@
         const meta = document.getElementById('releaseMeta');
         if (meta && data.notes) meta.textContent = 'Rilis v' + data.version + ' — ' + data.notes;
       })
-      .catch(() => {});
+      .catch(() => { });
   </script>
 </body>
+
 </html>

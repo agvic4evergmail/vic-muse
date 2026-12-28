@@ -13,6 +13,10 @@ const ACCOUNT_COLORS = [
   '#10b981',
 ];
 
+const WA_ORDER_URL =
+  'https://wa.me/6281225317800?text=' +
+  encodeURIComponent('saya pengguna VIC MUSE mau beli key hma atau akun muse mas bro');
+
 let config = null;
 let appInfo = { userAgent: '' };
 let activeAccountId = 1;
@@ -59,6 +63,8 @@ const el = {
   refreshVpnBtn: document.getElementById('refreshVpnBtn'),
   openHmaBtn: document.getElementById('openHmaBtn'),
   loadAllBtn: document.getElementById('loadAllBtn'),
+  waOfferBtn: document.getElementById('waOfferBtn'),
+  settingsWaBtn: document.getElementById('settingsWaBtn'),
   settingsBtn: document.getElementById('settingsBtn'),
   vpnGuardBanner: document.getElementById('vpnGuardBanner'),
   updateBanner: document.getElementById('updateBanner'),
@@ -911,6 +917,11 @@ function bindEvents() {
     config.accounts.forEach((acc) => loadSlotWebview(acc.id));
     showToast(`Memuat seluruh ${total} akun Muse AI...`);
   });
+
+  // Soft-selling WhatsApp order buttons
+  const openWaOrder = () => window.vicMuse.openExternal(WA_ORDER_URL);
+  el.waOfferBtn.addEventListener('click', openWaOrder);
+  el.settingsWaBtn.addEventListener('click', openWaOrder);
 
   // Settings Modal
   el.settingsBtn.addEventListener('click', openSettingsModal);
