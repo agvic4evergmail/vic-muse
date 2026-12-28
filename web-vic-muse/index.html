@@ -3,201 +3,751 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VIC MUSE — Download Aplikasi Multi-Akun Muse AI + HMA VPN</title>
+  <title>VIC MUSE by VICCRY.ID — Aplikasi Multi-Akun Muse AI + HMA VPN</title>
+  <meta name="description" content="VIC MUSE adalah aplikasi desktop untuk login 10, 20, hingga puluhan akun Muse AI secara bersamaan dengan sesi terisolasi, monitor HMA VPN, monitor kinerja CPU/RAM real-time, dan auto-update." />
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
   <style>
     :root {
-      --bg: #070a12;
-      --surface: #111726;
-      --border: #253048;
+      --bg: #07090f;
+      --surface: #111522;
+      --surface-2: #171d2f;
+      --border: #252e45;
       --text: #f1f5f9;
       --muted: #94a3b8;
-      --primary: #6366f1;
-      --accent: #ec4899;
+      --brand: #b91c1c;
+      --brand-light: #ef4444;
+      --accent: #6366f1;
       --green: #22c55e;
+      --amber: #f59e0b;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
-      background: radial-gradient(circle at top, #17203a 0%, var(--bg) 55%);
+      background:
+        radial-gradient(circle at 20% 0%, rgba(185, 28, 28, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 80% 10%, rgba(99, 102, 241, 0.16) 0%, transparent 45%),
+        var(--bg);
       color: var(--text);
       min-height: 100vh;
-      line-height: 1.6;
-      padding: 40px 20px;
+      line-height: 1.65;
     }
-    .container {
-      max-width: 860px;
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(7, 9, 15, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(37, 46, 69, 0.7);
+    }
+
+    .nav-inner {
+      max-width: 1080px;
       margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
     }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .nav-logo-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(185, 28, 28, 0.35);
+    }
+
+    .nav-logo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .nav-brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .nav-brand-text strong {
+      font-size: 15px;
+      letter-spacing: 0.4px;
+    }
+
+    .nav-brand-text span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      transition: color 0.15s;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .nav-cta {
+      background: linear-gradient(135deg, var(--brand), var(--brand-light));
+      color: #fff !important;
+      padding: 7px 14px;
+      border-radius: 8px;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+
+    /* Hero */
     .hero {
       text-align: center;
-      padding: 48px 24px 36px;
-      background: rgba(17, 23, 38, 0.85);
+      padding: 52px 28px 44px;
+      background: rgba(17, 21, 34, 0.86);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      backdrop-filter: blur(10px);
+      border-radius: 24px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
     }
+
+    .hero-logo-wrap {
+      width: 112px;
+      height: 112px;
+      margin: 0 auto 20px;
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 34px rgba(185, 28, 28, 0.35);
+      border: 2px solid rgba(255, 255, 255, 0.9);
+    }
+
+    .hero-logo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
     .badge {
-      display: inline-block;
-      padding: 5px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
       border-radius: 999px;
       font-size: 12px;
-      font-weight: 600;
-      background: rgba(99, 102, 241, 0.16);
-      color: #a5b4fc;
-      border: 1px solid rgba(99, 102, 241, 0.4);
+      font-weight: 700;
+      background: rgba(185, 28, 28, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
       margin-bottom: 16px;
     }
+
     h1 {
-      font-size: 40px;
+      font-size: clamp(32px, 5vw, 48px);
       font-weight: 800;
-      letter-spacing: -0.5px;
-      margin-bottom: 12px;
-      background: linear-gradient(135deg, #fff, #a5b4fc, #f472b6);
+      letter-spacing: -0.6px;
+      margin-bottom: 14px;
+      background: linear-gradient(135deg, #ffffff 30%, #fca5a5 70%, #a5b4fc 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
+
     .subtitle {
       color: var(--muted);
-      max-width: 580px;
-      margin: 0 auto 28px;
-      font-size: 15px;
+      max-width: 680px;
+      margin: 0 auto 30px;
+      font-size: 15.5px;
     }
+
+    .subtitle strong { color: var(--text); }
+
     .downloads {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 14px;
-      margin-bottom: 18px;
+      gap: 12px;
+      margin-bottom: 16px;
     }
+
     .btn {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       padding: 13px 22px;
       border-radius: 12px;
       text-decoration: none;
       font-weight: 700;
       font-size: 14px;
-      transition: transform 0.15s ease, opacity 0.15s ease;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
     }
-    .btn:hover { transform: translateY(-2px); opacity: 0.95; }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      opacity: 0.96;
+    }
+
     .btn-mac {
-      background: linear-gradient(135deg, var(--primary), #4f46e5);
+      background: linear-gradient(135deg, var(--brand), var(--brand-light));
       color: #fff;
+      box-shadow: 0 8px 24px rgba(185, 28, 28, 0.35);
     }
-    .btn-win {
-      background: #1e293b;
+
+    .btn-win-exe {
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.3);
+    }
+
+    .btn-win-zip {
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      color: #fff;
+      color: var(--text);
     }
+
     .meta {
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--muted);
     }
+
+    .highlights {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .pill {
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    /* Sections */
+    .section {
+      margin-top: 48px;
+    }
+
+    .section-head {
+      margin-bottom: 20px;
+    }
+
+    .section-tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #f87171;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .section-head h2 {
+      font-size: 26px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      max-width: 720px;
+      font-size: 14.5px;
+    }
+
+    /* About Box */
+    .about-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .about-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .about-list li {
+      display: flex;
+      gap: 10px;
+      font-size: 13.5px;
+      color: #cbd5e1;
+    }
+
+    .about-list .check {
+      color: var(--green);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* Feature Grid */
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 16px;
-      margin-top: 24px;
     }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
+      border-radius: 16px;
+      padding: 22px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
     }
+
+    .card:hover {
+      border-color: rgba(239, 68, 68, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(185, 28, 28, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      margin-bottom: 14px;
+    }
+
     .card h3 {
-      font-size: 15px;
+      font-size: 15.5px;
       margin-bottom: 8px;
     }
+
     .card p {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .card code {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    /* Capacity Table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      padding: 14px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-2);
+      color: #cbd5e1;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    td { color: var(--muted); }
+    td strong { color: var(--text); }
+
+    /* Steps */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-light));
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .step-card h3 {
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+
+    .step-card p {
       font-size: 13px;
       color: var(--muted);
     }
-    .steps {
-      margin-top: 24px;
+
+    /* FAQ */
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .faq-item {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 24px;
+      padding: 18px 20px;
     }
-    .steps h2 {
-      font-size: 17px;
-      margin-bottom: 12px;
+
+    .faq-item h4 {
+      font-size: 14.5px;
+      margin-bottom: 6px;
     }
-    .steps ol {
-      padding-left: 20px;
+
+    .faq-item p {
+      font-size: 13.5px;
       color: var(--muted);
-      font-size: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
     }
-    .steps strong { color: var(--text); }
+
+    /* Footer */
     footer {
-      text-align: center;
-      margin-top: 32px;
-      font-size: 12px;
+      margin-top: 56px;
+      padding-top: 28px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 12.5px;
       color: var(--muted);
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .footer-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: #fff;
+      padding: 3px;
+    }
+
+    .footer-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    @media (max-width: 760px) {
+      .nav-links { display: none; }
+      .about-box { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <section class="hero">
+  <header class="navbar">
+    <div class="nav-inner">
+      <a class="nav-brand" href="#">
+        <div class="nav-logo-box">
+          <img src="./assets/logo.png" alt="VICCRY.ID Logo" />
+        </div>
+        <div class="nav-brand-text">
+          <strong>VIC MUSE</strong>
+          <span>by VICCRY.ID</span>
+        </div>
+      </a>
+      <nav class="nav-links">
+        <a href="#tentang">Tentang</a>
+        <a href="#fitur">Fitur Lengkap</a>
+        <a href="#kapasitas">Kapasitas RAM</a>
+        <a href="#panduan">Cara Pakai</a>
+        <a href="#faq">FAQ</a>
+        <a href="#download" class="nav-cta">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section id="download" class="hero">
+      <div class="hero-logo-wrap">
+        <img src="./assets/logo.png" alt="VICCRY.ID — abstract mind • absurd thoughts" />
+      </div>
       <div id="versionBadge" class="badge">v1.0.0 • viccry.id/vic-muse</div>
       <h1>VIC MUSE</h1>
       <p class="subtitle">
-        Satu aplikasi desktop untuk login <strong>10, 20, hingga puluhan akun Muse AI secara bersamaan</strong> dengan sesi terisolasi, tampilan Tab &amp; Split-Screen Grid, monitor <strong>HMA VPN</strong>, serta <strong>Monitor Kinerja CPU/RAM</strong> real-time.
+        Aplikasi desktop profesional dari <strong>VICCRY.ID</strong> untuk login <strong>10, 20, hingga puluhan akun Muse AI secara bersamaan</strong> dalam satu jendela — terisolasi penuh, terlindungi di balik <strong>HMA VPN</strong>, lengkap dengan <strong>Monitor Kinerja CPU/RAM</strong> &amp; <strong>Auto-Update</strong>.
       </p>
 
       <div class="downloads">
         <a id="btnMac" class="btn btn-mac" href="./downloads/VIC-MUSE-1.0.0-mac-arm64.dmg" download>
           ⬇ Download macOS (.dmg)
         </a>
-        <a id="btnWinExe" class="btn btn-win" href="./downloads/VIC-MUSE-1.0.0-win-x64.exe" download>
+        <a id="btnWinExe" class="btn btn-win-exe" href="./downloads/VIC-MUSE-1.0.0-win-x64.exe" download>
           ⬇ Download Windows Installer (.exe)
         </a>
-        <a id="btnWinZip" class="btn btn-win" href="./downloads/VIC-MUSE-1.0.0-win-x64.zip" download>
+        <a id="btnWinZip" class="btn btn-win-zip" href="./downloads/VIC-MUSE-1.0.0-win-x64.zip" download>
           ⬇ Windows Portable (.zip)
         </a>
       </div>
-      <div id="releaseMeta" class="meta">Support macOS (Apple Silicon) &amp; Windows 10/11 64-bit</div>
-    </section>
+      <div id="releaseMeta" class="meta">Support macOS (Apple Silicon) &amp; Windows 10/11 64-bit • Auto-Update Aktif</div>
 
-    <section class="grid">
-      <div class="card">
-        <h3>🔐 Akun Tanpa Batas</h3>
-        <p>Default 10 akun dan bisa ditambah kapan saja (+1, +5, +10 akun). Setiap akun terisolasi total dan tetap login setelah aplikasi ditutup.</p>
-      </div>
-      <div class="card">
-        <h3>📊 Monitor Kinerja Device</h3>
-        <p>Pantau CPU, RAM sistem, RAM aplikasi, jumlah proses aktif, estimasi batas aman device, plus tombol <strong>Tidurkan Tab</strong> untuk hemat RAM tanpa logout.</p>
-      </div>
-      <div class="card">
-        <h3>🧩 Mode Tab &amp; Grid</h3>
-        <p>Pindah cepat antar tab atau pantau 4 (2×2), 6 (3×2), 8 (4×2), hingga 10 (5×2) akun per halaman secara bersamaan di satu layar.</p>
-      </div>
-      <div class="card">
-        <h3>🛡 Monitor HMA VPN</h3>
-        <p>Cek IP publik, negara, ISP, dan tombol pintas buka HMA VPN langsung dari header aplikasi, lengkap dengan fitur <strong>VPN Guard</strong>.</p>
+      <div class="highlights">
+        <span class="pill">🔐 Sesi Akun Terisolasi Total</span>
+        <span class="pill">➕ Tambah Akun Tanpa Batas</span>
+        <span class="pill">🧩 Mode Tab &amp; Grid 2×2 s/d 5×2</span>
+        <span class="pill">📊 Monitor CPU/RAM Real-Time</span>
+        <span class="pill">🛡 Monitor HMA VPN + VPN Guard</span>
+        <span class="pill">🚀 Auto-Update di Dalam Aplikasi</span>
       </div>
     </section>
 
-    <section class="steps">
-      <h2>Cara Menggunakan</h2>
-      <ol>
-        <li>Install dan jalankan <strong>HMA VPN</strong> menggunakan lisensi resmi Anda, lalu sambungkan ke server pilihan.</li>
-        <li>Download dan buka aplikasi <strong>VIC MUSE</strong> sesuai sistem operasi Anda.</li>
-        <li>Pastikan indikator di pojok kanan atas menampilkan status <strong>HMA VPN Aktif</strong> beserta IP &amp; negara VPN.</li>
-        <li>Login ke 10 akun Muse AI di masing-masing tab (Akun 1–10). Sesi akan tersimpan otomatis.</li>
-      </ol>
+    <!-- Tentang -->
+    <section id="tentang" class="section">
+      <div class="section-head">
+        <span class="section-tag">Tentang Aplikasi</span>
+        <h2>Kenapa Menggunakan VIC MUSE?</h2>
+        <p>Mengelola banyak akun Muse AI sekaligus di browser biasa membuat cookies bentrok, jendela berantakan, dan RAM cepat penuh. VIC MUSE menyatukan semuanya dalam satu workspace desktop yang rapi, aman, dan hemat sumber daya.</p>
+      </div>
+      <div class="about-box">
+        <div>
+          <h3 style="font-size: 18px; margin-bottom: 10px;">Satu Aplikasi, Banyak Akun, Tetap Login</h3>
+          <p style="color: var(--muted); font-size: 14px;">
+            Setiap akun di VIC MUSE berjalan pada partisi penyimpanan terpisah (<code>persist:vic-muse-&lt;id&gt;</code>), sehingga cookies, localStorage, dan sesi login OAuth (Google/Apple/Email) tidak akan pernah saling menimpa. Bahkan setelah aplikasi ditutup atau di-update, seluruh sesi login tetap tersimpan aman.
+          </p>
+        </div>
+        <ul class="about-list">
+          <li><span class="check">✓</span><span>Tidak perlu repot membuat puluhan profil Chrome atau Incognito berulang kali.</span></li>
+          <li><span class="check">✓</span><span>Beralih dari mode Tab ke Grid (4, 6, 8, atau 10 layar) tanpa me-reload halaman.</span></li>
+          <li><span class="check">✓</span><span>Langsung tahu status IP &amp; negara HMA VPN sebelum akun dimuat.</span></li>
+          <li><span class="check">✓</span><span>Kendali penuh atas performa laptop/PC dengan indikator batas aman RAM &amp; tombol Tidurkan Tab.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Fitur Lengkap -->
+    <section id="fitur" class="section">
+      <div class="section-head">
+        <span class="section-tag">Fitur Lengkap</span>
+        <h2>Semua yang Kamu Butuhkan untuk Multi-Akun</h2>
+        <p>Dirancang khusus untuk produktivitas tinggi di macOS dan Windows dengan kendali penuh atas sesi, keamanan VPN, dan kinerja perangkat.</p>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="card-icon">🔐</div>
+          <h3>Multi-Akun Tanpa Batas</h3>
+          <p>Mulai dari 10 akun default dan bisa ditambah kapan saja lewat tombol <strong>+ Tambah Akun</strong> atau tambah massal (<strong>+1 / +5 / +10 Akun</strong>) di Pengaturan. Setiap akun punya partisi <code>persist</code> terpisah.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">🧩</div>
+          <h3>Mode Tab &amp; Split-Screen Grid</h3>
+          <p>Pilih tampilan <strong>Tab penuh</strong> untuk fokus 1 akun, atau mode <strong>Grid 2×2 (4)</strong>, <strong>3×2 (6)</strong>, <strong>4×2 (8)</strong>, hingga <strong>5×2 (10 akun per halaman)</strong> dengan navigasi halaman otomatis tanpa me-reload sesi.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">📊</div>
+          <h3>Monitor Kinerja Device Real-Time</h3>
+          <p>Pantau <strong>CPU sistem (%)</strong>, <strong>RAM terpakai &amp; sisa (GB)</strong>, <strong>RAM khusus VIC MUSE</strong>, jumlah proses aktif, serta <strong>estimasi batas aman akun aktif</strong> dengan indikator warna Hijau, Kuning, dan Merah.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">💤</div>
+          <h3>Tidurkan Tab (Hemat RAM)</h3>
+          <p>Punya 20–50 akun? Klik tombol <strong>💤 Tidurkan Tab</strong> per-akun atau <strong>Tidurkan Tab Lain</strong> di panel monitor untuk membebaskan RAM secara instan <strong>tanpa logout</strong>. Klik tab lagi kapan saja untuk membangunkannya.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">🛡</div>
+          <h3>Monitor HMA VPN &amp; VPN Guard</h3>
+          <p>Menampilkan IP publik, negara, kota, ISP, dan status proses HMA VPN secara berkala. Dilengkapi tombol pintas buka aplikasi <strong>HMA VPN</strong>, fitur <strong>Simpan IP Asli</strong>, serta <strong>VPN Guard</strong> untuk mencegah kebocoran IP asli.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">🚀</div>
+          <h3>Auto-Update di Dalam Aplikasi</h3>
+          <p>Otomatis memeriksa versi terbaru dari <code>viccry.id/vic-muse</code>. Di <strong>Windows (.exe)</strong> mendukung download &amp; install otomatis + restart; di <strong>macOS</strong> mendukung download <code>.dmg</code> dengan progress bar langsung di dalam aplikasi.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">⚙</div>
+          <h3>URL Fleksibel &amp; Popup OAuth Aman</h3>
+          <p>URL default diarahkan ke <code>https://muse.ai</code> dan bisa diganti kapan saja secara global maupun per-akun. Login via popup (Google/Apple/SSO) otomatis tetap berada di partisi akun masing-masing.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">⌨️</div>
+          <h3>Navigasi &amp; Shortcut Cepat</h3>
+          <p>Berpindah cepat antar akun memakai shortcut keyboard <code>Cmd/Ctrl + 1..9</code> dan <code>Cmd/Ctrl + 0</code>, plus toolbar mandiri di tiap akun (Back, Reload, Home, Address Bar, Tidurkan, Maximize, Logout).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kapasitas RAM -->
+    <section id="kapasitas" class="section">
+      <div class="section-head">
+        <span class="section-tag">Panduan Performa</span>
+        <h2>Estimasi Kapasitas Perangkat</h2>
+        <p>Jumlah akun tersimpan tidak terbatas, namun jumlah akun yang <strong>aktif bersamaan</strong> bergantung pada kapasitas RAM perangkat kamu (rata-rata ~300 MB per tab aktif).</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>RAM Laptop / PC</th>
+              <th>Akun Aktif Bersamaan (Ideal)</th>
+              <th>Total Akun Tersimpan (Dengan Tidurkan Tab)</th>
+              <th>Rekomendasi Mode</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>8 GB RAM</strong></td>
+              <td>6 – 12 akun aktif</td>
+              <td>20 – 40+ akun</td>
+              <td>Mode Tab atau Grid 2×2 + aktifkan Tidurkan Tab</td>
+            </tr>
+            <tr>
+              <td><strong>16 GB RAM</strong></td>
+              <td>15 – 30 akun aktif</td>
+              <td>50 – 100+ akun</td>
+              <td>Grid 3×2 atau 4×2 sangat lancar</td>
+            </tr>
+            <tr>
+              <td><strong>32 GB+ RAM</strong></td>
+              <td>35 – 60+ akun aktif</td>
+              <td>Tidak terbatas</td>
+              <td>Grid 5×2 (10 layar sekaligus) tanpa hambatan</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Panduan -->
+    <section id="panduan" class="section">
+      <div class="section-head">
+        <span class="section-tag">Mulai Cepat</span>
+        <h2>Cara Menggunakan VIC MUSE</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <span class="step-num">1</span>
+          <h3>Nyalakan HMA VPN</h3>
+          <p>Buka aplikasi <strong>HMA VPN</strong> dengan lisensi resmi kamu, lalu sambungkan ke server negara yang diinginkan.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">2</span>
+          <h3>Install &amp; Buka VIC MUSE</h3>
+          <p>Download versi macOS (<code>.dmg</code>) atau Windows (<code>.exe</code> / <code>.zip</code>) di atas lalu buka aplikasinya.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">3</span>
+          <h3>Pastikan Status VPN Hijau</h3>
+          <p>Cek indikator <strong>HMA VPN</strong> di pojok kanan atas untuk memastikan IP &amp; negara sudah sesuai VPN (aktifkan VPN Guard jika perlu).</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">4</span>
+          <h3>Login Semua Akun Muse AI</h3>
+          <p>Login di masing-masing tab (tambah akun baru lewat tombol <strong>+ Tambah Akun</strong>) dan pantau CPU/RAM dari header.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section">
+      <div class="section-head">
+        <span class="section-tag">Pertanyaan Umum</span>
+        <h2>FAQ &amp; Tips Instalasi</h2>
+      </div>
+      <div class="faq-list">
+        <div class="faq-item">
+          <h4>Saat pertama kali membuka di macOS muncul peringatan keamanan, bagaimana caranya?</h4>
+          <p>Klik kanan pada aplikasi <strong>VIC MUSE.app</strong> → pilih <strong>Open</strong> → klik <strong>Open</strong>. Jika masih terblokir, buka <em>System Settings → Privacy &amp; Security</em> lalu klik <strong>Open Anyway</strong>.</p>
+        </div>
+        <div class="faq-item">
+          <h4>Di Windows muncul layar biru "Windows protected your PC" (SmartScreen)?</h4>
+          <p>Ini normal untuk aplikasi baru tanpa sertifikat berbayar. Cukup klik <strong>More info</strong> lalu klik <strong>Run anyway</strong> untuk melanjutkan instalasi.</p>
+        </div>
+        <div class="faq-item">
+          <h4>Apakah sesi login 10+ akun akan hilang saat saya update aplikasi atau menidurkan tab?</h4>
+          <p><strong>Tidak.</strong> Seluruh cookies dan sesi login disimpan di direktori data lokal sistem operasi, sehingga tetap aman saat kamu menidurkan tab maupun saat aplikasi di-update ke versi terbaru.</p>
+        </div>
+      </div>
     </section>
 
     <footer>
-      &copy; viccry.id — VIC MUSE Multi-Account Desktop Manager
+      <div class="footer-brand">
+        <div class="footer-logo">
+          <img src="./assets/logo.png" alt="VICCRY.ID" />
+        </div>
+        <span><strong>VICCRY.ID</strong> — abstract mind • absurd thoughts</span>
+      </div>
+      <div>&copy; VICCRY.ID • VIC MUSE Multi-Account Desktop Manager</div>
     </footer>
-  </div>
+  </main>
 
   <script>
     fetch('./version.json?t=' + Date.now())
@@ -213,7 +763,7 @@
         if (btnWinExe && data.winExe) btnWinExe.href = data.winExe;
         if (btnWinZip && data.winZip) btnWinZip.href = data.winZip;
         const meta = document.getElementById('releaseMeta');
-        if (meta && data.notes) meta.textContent = data.notes;
+        if (meta && data.notes) meta.textContent = 'Rilis v' + data.version + ' — ' + data.notes;
       })
       .catch(() => {});
   </script>

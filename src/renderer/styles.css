@@ -74,6 +74,22 @@ html, body {
   font-size: 12px;
   color: #fff;
   letter-spacing: 0.5px;
+  overflow: hidden;
+}
+
+.brand-logo-img-wrap {
+  width: 34px;
+  height: 34px;
+  background: #ffffff;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-text {

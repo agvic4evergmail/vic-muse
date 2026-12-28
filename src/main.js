@@ -332,6 +332,7 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 680,
     title: 'VIC MUSE — Multi-Account Muse AI + HMA VPN',
+    icon: path.join(__dirname, 'renderer', 'assets', 'logo.png'),
     backgroundColor: '#0b0f19',
     autoHideMenuBar: true,
     webPreferences: {
