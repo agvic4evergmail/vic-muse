@@ -12,5 +12,12 @@ contextBridge.exposeInMainWorld('vicMuse', {
   clearAllSessions: (accountIds) => ipcRenderer.invoke('session:clear-all', accountIds),
   openExternal: (url) => ipcRenderer.invoke('external:open', url),
   checkUpdate: () => ipcRenderer.invoke('app:check-update'),
+  startUpdateDownload: () => ipcRenderer.invoke('app:start-update-download'),
+  installUpdate: () => ipcRenderer.invoke('app:install-update'),
+  onUpdateStatus: (cb) => {
+    const handler = (_, payload) => cb(payload);
+    ipcRenderer.on('update:status', handler);
+    return () => ipcRenderer.removeListener('update:status', handler);
+  },
   getAppInfo: () => ipcRenderer.invoke('app:info'),
 });

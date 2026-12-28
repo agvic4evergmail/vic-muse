@@ -63,7 +63,11 @@ const el = {
   vpnGuardBanner: document.getElementById('vpnGuardBanner'),
   updateBanner: document.getElementById('updateBanner'),
   updateBannerMsg: document.getElementById('updateBannerMsg'),
+  updateProgressWrap: document.getElementById('updateProgressWrap'),
+  updateProgressBar: document.getElementById('updateProgressBar'),
+  updateProgressText: document.getElementById('updateProgressText'),
   downloadUpdateBtn: document.getElementById('downloadUpdateBtn'),
+  installUpdateBtn: document.getElementById('installUpdateBtn'),
   openUpdatePageBtn: document.getElementById('openUpdatePageBtn'),
   dismissUpdateBtn: document.getElementById('dismissUpdateBtn'),
   appVersionDisplay: document.getElementById('appVersionDisplay'),
@@ -685,6 +689,48 @@ async function handleOpenHma() {
   }
 }
 
+function handleUpdateStatusEvent(payload) {
+  if (!payload) return;
+  if (payload.state === 'available') {
+    lastUpdateInfo = { ...(lastUpdateInfo || {}), ...payload, hasUpdate: true };
+    const notesPart = payload.notes ? ` — ${payload.notes}` : '';
+    el.updateBannerMsg.innerHTML = `<strong>🚀 Update v${payload.latestVersion} Tersedia</strong> (saat ini v${payload.currentVersion})${notesPart}`;
+    el.updateProgressWrap.classList.add('hidden');
+    el.downloadUpdateBtn.classList.remove('hidden');
+    el.downloadUpdateBtn.disabled = false;
+    el.downloadUpdateBtn.textContent =
+      payload.mode === 'electron-updater' ? 'Download & Install' : 'Download Update';
+    el.installUpdateBtn.classList.add('hidden');
+    el.updateBanner.classList.remove('hidden');
+  } else if (payload.state === 'downloading') {
+    el.updateBanner.classList.remove('hidden');
+    el.updateProgressWrap.classList.remove('hidden');
+    el.updateProgressBar.style.width = `${payload.percent || 0}%`;
+    const sizeText = payload.totalMB > 0 ? ` (${payload.transferredMB}/${payload.totalMB} MB)` : '';
+    el.updateProgressText.textContent = `${payload.percent || 0}%${sizeText}`;
+    el.downloadUpdateBtn.disabled = true;
+    el.downloadUpdateBtn.textContent = 'Mengunduh...';
+  } else if (payload.state === 'downloaded') {
+    el.updateBanner.classList.remove('hidden');
+    el.updateProgressWrap.classList.add('hidden');
+    el.downloadUpdateBtn.classList.add('hidden');
+    el.installUpdateBtn.classList.remove('hidden');
+    if (payload.mode === 'electron-updater') {
+      el.updateBannerMsg.innerHTML = `<strong>✅ Update v${payload.latestVersion} Siap Dipasang!</strong> Klik tombol di kanan untuk restart &amp; install otomatis.`;
+      el.installUpdateBtn.textContent = 'Restart & Install Sekarang';
+    } else {
+      el.updateBannerMsg.innerHTML = `<strong>✅ Update v${payload.latestVersion} Selesai Diunduh</strong> (${payload.fileName || 'Downloads'}). Klik untuk membuka installer.`;
+      el.installUpdateBtn.textContent = appInfo.platform === 'darwin' ? 'Buka Installer (.dmg)' : 'Buka Installer';
+    }
+    showToast(`Update v${payload.latestVersion} selesai diunduh!`);
+  } else if (payload.state === 'error') {
+    el.updateProgressWrap.classList.add('hidden');
+    el.downloadUpdateBtn.disabled = false;
+    el.downloadUpdateBtn.textContent = 'Coba Lagi';
+    showToast(payload.error || 'Gagal mengunduh update.', 4500);
+  }
+}
+
 async function checkAppUpdate(manual = false) {
   const res = await window.vicMuse.checkUpdate();
   lastUpdateInfo = res;
@@ -693,9 +739,7 @@ async function checkAppUpdate(manual = false) {
     return;
   }
   if (res.hasUpdate) {
-    const notesPart = res.notes ? ` — ${res.notes}` : '';
-    el.updateBannerMsg.innerHTML = `<strong>🚀 Update v${res.latestVersion} Tersedia</strong> (saat ini v${res.currentVersion})${notesPart}`;
-    el.updateBanner.classList.remove('hidden');
+    handleUpdateStatusEvent({ state: 'available', ...res });
     if (manual) showToast(`Update baru v${res.latestVersion} tersedia!`);
   } else if (manual) {
     showToast(`VIC MUSE sudah versi terbaru (v${res.currentVersion}).`);
@@ -811,9 +855,25 @@ function bindEvents() {
   el.addAccountFromPerfBtn.addEventListener('click', () => addAccounts(1, true));
 
   // Auto-Update buttons
-  el.downloadUpdateBtn.addEventListener('click', () => {
-    if (lastUpdateInfo?.downloadUrl) {
-      window.vicMuse.openExternal(lastUpdateInfo.downloadUrl);
+  window.vicMuse.onUpdateStatus(handleUpdateStatusEvent);
+
+  el.downloadUpdateBtn.addEventListener('click', async () => {
+    el.downloadUpdateBtn.disabled = true;
+    el.downloadUpdateBtn.textContent = 'Menyiapkan...';
+    el.updateProgressWrap.classList.remove('hidden');
+    el.updateProgressBar.style.width = '0%';
+    el.updateProgressText.textContent = '0%';
+    const res = await window.vicMuse.startUpdateDownload();
+    if (!res?.ok) {
+      el.downloadUpdateBtn.disabled = false;
+      el.downloadUpdateBtn.textContent = 'Coba Lagi';
+      showToast(res?.error || 'Gagal memulai download update.');
+    }
+  });
+  el.installUpdateBtn.addEventListener('click', async () => {
+    const res = await window.vicMuse.installUpdate();
+    if (!res?.ok) {
+      showToast(res?.error || 'Gagal membuka installer.');
     }
   });
   el.openUpdatePageBtn.addEventListener('click', () => {

@@ -45,6 +45,8 @@ jobs:
           path: |
             dist/VIC-MUSE-*.dmg
             dist/VIC-MUSE-*.zip
+            dist/VIC-MUSE-*.blockmap
+            dist/latest-mac.yml
           if-no-files-found: error
 
   build-win:
@@ -77,6 +79,8 @@ jobs:
           path: |
             dist/VIC-MUSE-*.exe
             dist/VIC-MUSE-*.zip
+            dist/VIC-MUSE-*.blockmap
+            dist/latest.yml
           if-no-files-found: error
 
   deploy-cpanel:

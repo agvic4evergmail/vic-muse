@@ -664,9 +664,36 @@ html, body {
   flex-shrink: 0;
 }
 
+.update-banner-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
 .update-banner-msg {
   font-size: 12px;
   color: #e0e7ff;
+}
+
+.update-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 340px;
+}
+
+.update-progress-track {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.update-progress-text {
+  font-size: 11px;
+  color: #c7d2fe;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* VPN Guard Banner */

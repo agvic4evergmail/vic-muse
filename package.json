@@ -13,7 +13,9 @@
     "build:all": "electron-builder --mac --publish never && electron-builder --win --x64 --publish never",
     "release": "node scripts/release.js"
   },
-  "dependencies": {},
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
   "devDependencies": {
     "electron": "^35.1.5",
     "electron-builder": "^26.0.12"
@@ -21,6 +23,12 @@
   "build": {
     "appId": "id.viccry.vicmuse",
     "productName": "VIC MUSE",
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://viccry.id/vic-muse/downloads/"
+      }
+    ],
     "directories": {
       "output": "dist"
     },

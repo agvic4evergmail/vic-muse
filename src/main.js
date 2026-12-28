@@ -4,6 +4,13 @@ const fs = require('fs');
 const os = require('os');
 const { exec } = require('child_process');
 
+let autoUpdater = null;
+try {
+  ({ autoUpdater } = require('electron-updater'));
+} catch {
+  // Fallback to manifest-based updater if electron-updater is unavailable
+}
+
 const CHROME_USER_AGENT =
   process.platform === 'darwin'
     ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -369,6 +376,7 @@ app.on('web-contents-created', (_, contents) => {
 app.whenReady().then(() => {
   prevCpuSnapshot = readCpuTimes();
   configureAllAccountSessions();
+  initAutoUpdater();
   createWindow();
 
   app.on('activate', () => {
@@ -475,6 +483,69 @@ ipcMain.handle('external:open', (_, url) => {
 const UPDATE_BASE_URL = 'https://viccry.id/vic-muse/';
 const UPDATE_MANIFEST_URL = `${UPDATE_BASE_URL}version.json`;
 
+let activeUpdateMode = 'manifest'; // 'electron-updater' | 'manifest'
+let pendingManifestUpdate = null;
+let downloadedInstallerPath = null;
+let isDownloadingUpdate = false;
+
+function sendUpdateStatus(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update:status', payload);
+  }
+}
+
+function canUseNativeWindowsUpdater() {
+  if (!app.isPackaged || process.platform !== 'win32' || !autoUpdater) return false;
+  const appUpdateYml = path.join(process.resourcesPath, 'app-update.yml');
+  return fs.existsSync(appUpdateYml);
+}
+
+function initAutoUpdater() {
+  if (!canUseNativeWindowsUpdater()) return;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('update-available', (info) => {
+    activeUpdateMode = 'electron-updater';
+    sendUpdateStatus({
+      state: 'available',
+      mode: 'electron-updater',
+      currentVersion: app.getVersion(),
+      latestVersion: info.version,
+      notes: typeof info.releaseNotes === 'string' ? info.releaseNotes : '',
+      downloadPage: UPDATE_BASE_URL,
+    });
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    sendUpdateStatus({
+      state: 'downloading',
+      mode: 'electron-updater',
+      percent: Math.round(progress.percent || 0),
+      transferredMB: Number(((progress.transferred || 0) / (1024 * 1024)).toFixed(1)),
+      totalMB: Number(((progress.total || 0) / (1024 * 1024)).toFixed(1)),
+    });
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    isDownloadingUpdate = false;
+    sendUpdateStatus({
+      state: 'downloaded',
+      mode: 'electron-updater',
+      latestVersion: info.version,
+    });
+  });
+
+  autoUpdater.on('error', (err) => {
+    isDownloadingUpdate = false;
+    sendUpdateStatus({
+      state: 'error',
+      mode: 'electron-updater',
+      error: err?.message || 'Gagal mengunduh update.',
+    });
+  });
+}
+
 function compareSemver(a, b) {
   const pa = String(a || '0.0.0').replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
   const pb = String(b || '0.0.0').replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -485,37 +556,79 @@ function compareSemver(a, b) {
   return 0;
 }
 
+async function checkManifestUpdate() {
+  const currentVersion = app.getVersion();
+  const res = await fetch(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`, {
+    signal: AbortSignal.timeout(6000),
+    headers: { 'User-Agent': `VIC-MUSE/${currentVersion}` },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const latestVersion = String(data.version || currentVersion);
+  const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
+
+  const relPath =
+    process.platform === 'darwin'
+      ? data.macDmg || data.macZip
+      : process.platform === 'win32'
+        ? data.winExe || data.winZip
+        : '';
+
+  const downloadPage = data.downloadPage || UPDATE_BASE_URL;
+  const downloadUrl = relPath ? new URL(relPath, downloadPage).toString() : downloadPage;
+
+  const result = {
+    ok: true,
+    mode: 'manifest',
+    currentVersion,
+    latestVersion,
+    hasUpdate,
+    downloadUrl,
+    downloadPage,
+    notes: data.notes || '',
+  };
+
+  if (hasUpdate) {
+    activeUpdateMode = 'manifest';
+    pendingManifestUpdate = result;
+  }
+  return result;
+}
+
 async function checkForAppUpdate() {
   const currentVersion = app.getVersion();
   try {
-    const res = await fetch(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`, {
-      signal: AbortSignal.timeout(6000),
-      headers: { 'User-Agent': `VIC-MUSE/${currentVersion}` },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const latestVersion = String(data.version || currentVersion);
-    const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
-
-    const relPath =
-      process.platform === 'darwin'
-        ? data.macDmg || data.macZip
-        : process.platform === 'win32'
-          ? data.winExe || data.winZip
-          : '';
-
-    const downloadPage = data.downloadPage || UPDATE_BASE_URL;
-    const downloadUrl = relPath ? new URL(relPath, downloadPage).toString() : downloadPage;
-
-    return {
-      ok: true,
-      currentVersion,
-      latestVersion,
-      hasUpdate,
-      downloadUrl,
-      downloadPage,
-      notes: data.notes || '',
-    };
+    if (canUseNativeWindowsUpdater()) {
+      try {
+        const result = await autoUpdater.checkForUpdates();
+        const latestVersion = result?.updateInfo?.version || currentVersion;
+        const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
+        if (hasUpdate) {
+          activeUpdateMode = 'electron-updater';
+          return {
+            ok: true,
+            mode: 'electron-updater',
+            currentVersion,
+            latestVersion,
+            hasUpdate: true,
+            downloadPage: UPDATE_BASE_URL,
+            notes: '',
+          };
+        }
+        return {
+          ok: true,
+          mode: 'electron-updater',
+          currentVersion,
+          latestVersion,
+          hasUpdate: false,
+          downloadPage: UPDATE_BASE_URL,
+          notes: '',
+        };
+      } catch {
+        // Fallback cleanly to version.json check
+      }
+    }
+    return await checkManifestUpdate();
   } catch (err) {
     return {
       ok: false,
@@ -525,7 +638,96 @@ async function checkForAppUpdate() {
   }
 }
 
+async function downloadManifestInstaller() {
+  if (!pendingManifestUpdate?.downloadUrl) {
+    throw new Error('URL installer update tidak ditemukan.');
+  }
+  const urlObj = new URL(pendingManifestUpdate.downloadUrl);
+  const fileName = decodeURIComponent(path.basename(urlObj.pathname)) || `VIC-MUSE-${pendingManifestUpdate.latestVersion}.dmg`;
+  const destPath = path.join(app.getPath('downloads'), fileName);
+
+  const res = await fetch(pendingManifestUpdate.downloadUrl, {
+    headers: { 'User-Agent': `VIC-MUSE/${app.getVersion()}` },
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`Gagal mengunduh file update (HTTP ${res.status}).`);
+  }
+
+  const totalBytes = Number(res.headers.get('content-length') || 0);
+  const writeStream = fs.createWriteStream(destPath);
+  const reader = res.body.getReader();
+  let receivedBytes = 0;
+  let lastEmit = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      writeStream.write(Buffer.from(value));
+      receivedBytes += value.byteLength;
+
+      const now = Date.now();
+      if (now - lastEmit >= 200 || (totalBytes > 0 && receivedBytes >= totalBytes)) {
+        lastEmit = now;
+        const percent = totalBytes > 0 ? Math.min(100, Math.round((receivedBytes / totalBytes) * 100)) : 0;
+        sendUpdateStatus({
+          state: 'downloading',
+          mode: 'manifest',
+          percent,
+          transferredMB: Number((receivedBytes / (1024 * 1024)).toFixed(1)),
+          totalMB: Number((totalBytes / (1024 * 1024)).toFixed(1)),
+        });
+      }
+    }
+  } finally {
+    await new Promise((resolve) => writeStream.end(resolve));
+  }
+
+  downloadedInstallerPath = destPath;
+  sendUpdateStatus({
+    state: 'downloaded',
+    mode: 'manifest',
+    latestVersion: pendingManifestUpdate.latestVersion,
+    filePath: destPath,
+    fileName,
+  });
+  return { ok: true, filePath: destPath, fileName };
+}
+
 ipcMain.handle('app:check-update', () => checkForAppUpdate());
+
+ipcMain.handle('app:start-update-download', async () => {
+  if (isDownloadingUpdate) return { ok: true, alreadyDownloading: true };
+  isDownloadingUpdate = true;
+  try {
+    if (activeUpdateMode === 'electron-updater' && canUseNativeWindowsUpdater()) {
+      await autoUpdater.downloadUpdate();
+      return { ok: true, mode: 'electron-updater' };
+    }
+    return await downloadManifestInstaller();
+  } catch (err) {
+    isDownloadingUpdate = false;
+    sendUpdateStatus({
+      state: 'error',
+      mode: activeUpdateMode,
+      error: err.message || 'Gagal mengunduh update.',
+    });
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('app:install-update', async () => {
+  if (activeUpdateMode === 'electron-updater' && canUseNativeWindowsUpdater()) {
+    autoUpdater.quitAndInstall(false, true);
+    return { ok: true };
+  }
+  if (downloadedInstallerPath && fs.existsSync(downloadedInstallerPath)) {
+    const errMsg = await shell.openPath(downloadedInstallerPath);
+    if (errMsg) return { ok: false, error: errMsg };
+    return { ok: true };
+  }
+  return { ok: false, error: 'File installer belum tersedia.' };
+});
 
 ipcMain.handle('app:info', () => ({
   version: app.getVersion(),
