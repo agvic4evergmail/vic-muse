@@ -44,8 +44,7 @@ jobs:
           name: vic-muse-mac
           path: |
             dist/VIC-MUSE-*.dmg
-            dist/VIC-MUSE-*.zip
-            dist/VIC-MUSE-*.blockmap
+            dist/VIC-MUSE-*.dmg.blockmap
             dist/latest-mac.yml
           if-no-files-found: error
 
@@ -165,6 +164,8 @@ jobs:
           password: ${{ secrets.CPANEL_FTP_PASSWORD }}
           protocol: ${{ secrets.CPANEL_FTP_PROTOCOL || 'ftps' }}
           port: ${{ secrets.CPANEL_FTP_PORT || '21' }}
+          security: loose
+          timeout: 300000
           local-dir: ./deploy-bundle/
           server-dir: ${{ steps.ftp_cfg.outputs.server_dir }}
           dangerous-clean-slate: false
