@@ -7,10 +7,10 @@
   "license": "MIT",
   "scripts": {
     "start": "node scripts/start.js",
-    "build:mac": "electron-builder --mac",
-    "build:win": "electron-builder --win --x64",
-    "build:win-nsis": "electron-builder --win nsis --x64",
-    "build:all": "electron-builder --mac && electron-builder --win --x64",
+    "build:mac": "electron-builder --mac --publish never",
+    "build:win": "electron-builder --win --x64 --publish never",
+    "build:win-nsis": "electron-builder --win nsis --x64 --publish never",
+    "build:all": "electron-builder --mac --publish never && electron-builder --win --x64 --publish never",
     "release": "node scripts/release.js"
   },
   "dependencies": {},
