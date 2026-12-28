@@ -1,6 +1,6 @@
-# VIC MUSE — Multi-Akun Muse AI + Monitor Urban VPN & Kinerja Device
+# VIC MUSE — Multi-Akun Muse AI + Monitor HMA VPN & Kinerja Device
 
-Aplikasi desktop **VIC MUSE** berbasis Electron untuk login **10, 20, hingga puluhan akun Muse AI secara bersamaan** dalam satu aplikasi, lengkap dengan switcher **Mode Tab & Grid (2×2, 3×2, 4×2, 5×2)**, **Monitor Kinerja Laptop/PC (CPU, RAM, Proses & Estimasi Batas Device)**, dan **Monitor Urban VPN + VPN Guard**.
+Aplikasi desktop **VIC MUSE** berbasis Electron untuk login **10, 20, hingga puluhan akun Muse AI secara bersamaan** dalam satu aplikasi, lengkap dengan switcher **Mode Tab & Grid (2×2, 3×2, 4×2, 5×2)**, **Monitor Kinerja Laptop/PC (CPU, RAM, Proses & Estimasi Batas Device)**, dan **Monitor HMA VPN + VPN Guard**.
 
 ## Fitur Utama
 - **Multi-Akun Dinamis (Default 10, Bisa Tambah Tanpa Batas)**:
@@ -12,9 +12,9 @@ Aplikasi desktop **VIC MUSE** berbasis Electron untuk login **10, 20, hingga pul
   - Fitur **💤 Tidurkan Tab (Hemat RAM)** per-akun maupun massal untuk membebaskan RAM tab yang sedang idle **tanpa logout**.
 - **Tab + Split-Screen Grid Switcher**:
   - Mode **Tab** (shortcut `Cmd/Ctrl + 1..9` & `Cmd/Ctrl + 0`) atau Mode **Grid 2×2, 3×2, 4×2, 5×2** dengan navigasi halaman otomatis.
-- **Integrasi Urban VPN (Sistem)**:
-  - Cek IP publik, negara, kota, ISP, dan proses Urban VPN secara otomatis.
-  - Tombol pintas **Urban VPN** untuk membuka aplikasi Urban VPN yang terinstall di macOS/Windows + fitur **VPN Guard**.
+- **Integrasi HMA VPN (Sistem)**:
+  - Cek IP publik, negara, kota, ISP, dan proses HMA VPN secara otomatis.
+  - Tombol pintas **HMA** untuk membuka aplikasi HMA VPN di macOS/Windows + fitur **VPN Guard**.
 
 ---
 

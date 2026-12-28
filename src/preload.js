@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('vicMuse', {
   configureSession: (accountId) => ipcRenderer.invoke('session:configure', accountId),
   getPerf: () => ipcRenderer.invoke('perf:get'),
   checkVpn: () => ipcRenderer.invoke('vpn:check'),
-  openVpnApp: () => ipcRenderer.invoke('vpn:open-app'),
+  openHmaApp: () => ipcRenderer.invoke('vpn:open-hma'),
   setHomeIp: (ip) => ipcRenderer.invoke('vpn:set-home-ip', ip),
   clearSession: (accountId) => ipcRenderer.invoke('session:clear', accountId),
   clearAllSessions: (accountIds) => ipcRenderer.invoke('session:clear-all', accountIds),

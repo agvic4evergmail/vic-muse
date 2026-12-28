@@ -202,7 +202,7 @@ function loadSlotWebview(accountId, forceReload = false) {
   if (!slot || !account) return;
 
   if (isVpnBlocked()) {
-    showToast('VPN Guard aktif: nyalakan Urban VPN dulu atau klik "Lanjutkan Saja".');
+    showToast('VPN Guard aktif: nyalakan HMA VPN dulu atau klik "Lanjutkan Saja".');
     return;
   }
 
@@ -641,11 +641,11 @@ function sleepInactiveTabs() {
   }
 }
 
-// --- Urban VPN Check ---
+// --- HMA VPN Check ---
 async function checkVpnStatus(silent = false) {
   if (!silent) {
     el.vpnWidget.className = 'vpn-widget status-checking';
-    el.vpnStatusText.textContent = 'Mengecek Urban VPN...';
+    el.vpnStatusText.textContent = 'Mengecek HMA VPN...';
   }
 
   const res = await window.vicMuse.checkVpn();
@@ -654,21 +654,21 @@ async function checkVpnStatus(silent = false) {
   if (!res.ok) {
     el.vpnWidget.className = 'vpn-widget status-error';
     el.vpnStatusText.textContent = 'Gagal Cek IP';
-    el.vpnMetaText.textContent = res.vpnRunning ? 'Urban VPN berjalan (offline)' : 'Periksa internet';
+    el.vpnMetaText.textContent = res.hmaRunning ? 'HMA berjalan (offline)' : 'Periksa internet';
     updateVpnGuardBanner();
     return;
   }
 
   const locationStr = [res.countryCode || res.country, res.city].filter(Boolean).join(' · ');
   el.vpnMetaText.textContent = `${res.ip} (${locationStr})`;
-  el.vpnWidget.title = `IP: ${res.ip}\nLokasi: ${res.city ? res.city + ', ' : ''}${res.country}\nISP: ${res.isp}\nProses Urban VPN: ${res.vpnRunning ? 'Aktif' : 'Tidak terdeteksi'}`;
+  el.vpnWidget.title = `IP: ${res.ip}\nLokasi: ${res.city ? res.city + ', ' : ''}${res.country}\nISP: ${res.isp}\nProses HMA: ${res.hmaRunning ? 'Aktif' : 'Tidak terdeteksi'}`;
 
   if (res.vpnLikelyActive) {
     el.vpnWidget.className = 'vpn-widget status-active';
-    el.vpnStatusText.textContent = res.vpnRunning ? 'Urban VPN Aktif' : 'VPN Aktif';
-  } else if (res.vpnRunning) {
+    el.vpnStatusText.textContent = res.hmaRunning ? 'HMA VPN Aktif' : 'VPN Aktif';
+  } else if (res.hmaRunning) {
     el.vpnWidget.className = 'vpn-widget status-warning';
-    el.vpnStatusText.textContent = config.homeIp ? 'Urban Terbuka (IP Belum Berubah)' : 'Urban VPN Berjalan';
+    el.vpnStatusText.textContent = 'HMA Terbuka (Cek Koneksi)';
   } else {
     el.vpnWidget.className = 'vpn-widget status-warning';
     el.vpnStatusText.textContent = config.homeIp ? 'IP Asli (VPN Mati)' : 'VPN Belum Terdeteksi';
@@ -680,12 +680,12 @@ async function checkVpnStatus(silent = false) {
   }
 }
 
-async function handleOpenVpn() {
-  const res = await window.vicMuse.openVpnApp();
+async function handleOpenHma() {
+  const res = await window.vicMuse.openHmaApp();
   if (res.ok) {
     showToast(`Membuka ${res.launched}... Setelah tersambung, klik tombol refresh IP.`);
   } else {
-    showToast(res.error || 'Gagal membuka Urban VPN.', 4500);
+    showToast(res.error || 'Gagal membuka HMA VPN.', 4500);
   }
 }
 
@@ -777,7 +777,7 @@ function openSettingsModal() {
   el.autoLoadAllToggle.checked = Boolean(config.autoLoadAll);
   el.homeIpDisplay.textContent = config.homeIp
     ? `IP Asli tersimpan: ${config.homeIp}`
-    : 'Belum disetel (setel saat Urban VPN mati agar deteksi 100% akurat)';
+    : 'Belum disetel (setel saat HMA VPN mati agar deteksi 100% akurat)';
 
   renderAccountSettingsList();
   el.settingsModal.classList.remove('hidden');
@@ -886,8 +886,8 @@ function bindEvents() {
 
   // VPN controls
   el.refreshVpnBtn.addEventListener('click', () => checkVpnStatus(false));
-  el.openHmaBtn.addEventListener('click', handleOpenVpn);
-  el.bannerOpenHmaBtn.addEventListener('click', handleOpenVpn);
+  el.openHmaBtn.addEventListener('click', handleOpenHma);
+  el.bannerOpenHmaBtn.addEventListener('click', handleOpenHma);
   el.bannerRecheckBtn.addEventListener('click', () => checkVpnStatus(false));
   el.bannerBypassBtn.addEventListener('click', () => {
     vpnGuardBypassed = true;

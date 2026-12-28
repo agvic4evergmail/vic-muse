@@ -1,7 +1,7 @@
 {
   "name": "vic-muse",
   "version": "1.0.0",
-  "description": "VIC MUSE — Multi-Account Manager Muse AI dengan Monitor Urban VPN & Kinerja Device",
+  "description": "VIC MUSE — Multi-Account Manager (10 Akun Muse AI) dengan Integrasi Monitor HMA VPN",
   "main": "src/main.js",
   "author": "viccry.id",
   "license": "MIT",
