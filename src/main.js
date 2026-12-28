@@ -196,19 +196,19 @@ function getSystemPerformance() {
   };
 }
 
-// --- HMA VPN Helpers ---
-function detectHmaProcess() {
+// --- Urban VPN Helpers ---
+function detectUrbanProcess() {
   return new Promise((resolve) => {
     if (process.platform === 'win32') {
       const cmd =
-        'powershell -NoProfile -NonInteractive -Command "Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match \'hma\' -or ($_.Path -and $_.Path -match \'HMA|Privax\') } | Select-Object -First 1 -ExpandProperty ProcessName"';
+        'powershell -NoProfile -NonInteractive -Command "Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match \'urban\' -or ($_.Path -and $_.Path -match \'Urban\') } | Select-Object -First 1 -ExpandProperty ProcessName"';
       exec(cmd, { timeout: 4000, windowsHide: true }, (err, stdout) => {
         resolve(!err && Boolean((stdout || '').trim()));
       });
       return;
     }
 
-    const cmd = 'pgrep -ifl "hma"';
+    const cmd = 'pgrep -ifl "urban"';
     exec(cmd, { timeout: 3000 }, (err, stdout) => {
       if (err || !stdout) {
         resolve(false);
@@ -217,7 +217,7 @@ function detectHmaProcess() {
       const lines = stdout
         .trim()
         .split('\n')
-        .filter((l) => l.toLowerCase().includes('hma') && !l.toLowerCase().includes('pgrep'));
+        .filter((l) => l.toLowerCase().includes('urban') && !l.toLowerCase().includes('pgrep'));
       resolve(lines.length > 0);
     });
   });
@@ -269,15 +269,28 @@ async function fetchIpInfo() {
   return null;
 }
 
-function launchHmaApp() {
+function launchUrbanApp() {
   return new Promise((resolve) => {
     if (process.platform === 'darwin') {
-      const candidates = ['HMA VPN', 'HMA! Pro VPN', 'HideMyAss'];
+      // Auto-discover any Urban VPN .app in /Applications first
+      const candidates = ['Urban VPN', 'UrbanVPN', 'Urban VPN Desktop', 'UrbanVPNDesktop'];
+      try {
+        const apps = fs.readdirSync('/Applications');
+        for (const entry of apps) {
+          if (entry.toLowerCase().includes('urban') && entry.endsWith('.app')) {
+            const name = entry.replace(/\.app$/i, '');
+            if (!candidates.includes(name)) candidates.unshift(name);
+          }
+        }
+      } catch {
+        // ignore if /Applications cannot be listed
+      }
+
       const tryNext = (idx) => {
         if (idx >= candidates.length) {
           resolve({
             ok: false,
-            error: 'Aplikasi HMA VPN tidak ditemukan di /Applications. Pastikan HMA VPN sudah terinstall.',
+            error: 'Aplikasi Urban VPN tidak ditemukan di /Applications. Pastikan Urban VPN sudah terinstall.',
           });
           return;
         }
@@ -294,13 +307,15 @@ function launchHmaApp() {
       const localAppData = process.env.LOCALAPPDATA || '';
       const programData = process.env.ProgramData || 'C:\\ProgramData';
       const paths = [
-        'C:\\Program Files\\Privax\\HMA VPN\\Vpn.exe',
-        'C:\\Program Files (x86)\\Privax\\HMA VPN\\Vpn.exe',
-        'C:\\Program Files\\AVAST Software\\HMA VPN\\Vpn.exe',
-        'C:\\Program Files (x86)\\AVAST Software\\HMA VPN\\Vpn.exe',
-        'C:\\Program Files\\HMA! Pro VPN\\HMA! Pro VPN.exe',
-        localAppData ? path.join(localAppData, 'Programs', 'HMA VPN', 'Vpn.exe') : '',
-        path.join(programData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'HMA VPN.lnk'),
+        'C:\\Program Files\\UrbanVPN\\bin\\urbanvpn-gui.exe',
+        'C:\\Program Files\\UrbanVPN\\UrbanVPN.exe',
+        'C:\\Program Files (x86)\\UrbanVPN\\bin\\urbanvpn-gui.exe',
+        'C:\\Program Files (x86)\\UrbanVPN\\UrbanVPN.exe',
+        'C:\\Program Files\\Urban VPN\\Urban VPN.exe',
+        'C:\\Program Files (x86)\\Urban VPN\\Urban VPN.exe',
+        localAppData ? path.join(localAppData, 'Programs', 'UrbanVPN', 'UrbanVPN.exe') : '',
+        path.join(programData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'UrbanVPN', 'UrbanVPN.lnk'),
+        path.join(programData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Urban VPN.lnk'),
       ].filter(Boolean);
       const found = paths.find((p) => fs.existsSync(p));
       if (found) {
@@ -311,13 +326,13 @@ function launchHmaApp() {
       } else {
         resolve({
           ok: false,
-          error: 'Aplikasi HMA VPN tidak ditemukan di Program Files. Silakan buka HMA VPN secara manual.',
+          error: 'Aplikasi Urban VPN tidak ditemukan di Program Files. Silakan buka Urban VPN secara manual.',
         });
       }
     } else {
       resolve({
         ok: false,
-        error: 'Silakan buka HMA VPN dari menu sistem operasi Anda.',
+        error: 'Silakan buka Urban VPN dari menu sistem operasi Anda.',
       });
     }
   });
@@ -331,7 +346,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: 'VIC MUSE — Multi-Account Muse AI + HMA VPN',
+    title: 'VIC MUSE — Multi-Account Muse AI + Urban VPN',
     icon: path.join(__dirname, 'renderer', 'assets', 'logo.png'),
     backgroundColor: '#0b0f19',
     autoHideMenuBar: true,
@@ -411,22 +426,20 @@ ipcMain.handle('session:configure', (_, accountId) => {
 ipcMain.handle('perf:get', () => getSystemPerformance());
 
 ipcMain.handle('vpn:check', async () => {
-  const [ipInfo, hmaRunning] = await Promise.all([fetchIpInfo(), detectHmaProcess()]);
+  const [ipInfo, vpnRunning] = await Promise.all([fetchIpInfo(), detectUrbanProcess()]);
   const cfg = loadConfig();
 
   if (!ipInfo) {
     return {
       ok: false,
-      hmaRunning,
-      error: 'Gagal mengecek IP publik. Periksa koneksi internet atau VPN Anda.',
+      vpnRunning,
+      error: 'Gagal mengecek IP publik. Periksa koneksi internet atau Urban VPN Anda.',
     };
   }
 
   const ispLower = (ipInfo.isp || '').toLowerCase();
   const isKnownVpnIsp =
-    ispLower.includes('privax') ||
-    ispLower.includes('hma') ||
-    ispLower.includes('hidemyass') ||
+    ispLower.includes('urban') ||
     ispLower.includes('m247') ||
     ispLower.includes('datacamp') ||
     ispLower.includes('vpn');
@@ -437,7 +450,7 @@ ipcMain.handle('vpn:check', async () => {
   return {
     ok: true,
     ...ipInfo,
-    hmaRunning,
+    vpnRunning,
     homeIp: cfg.homeIp,
     ipChangedFromHome,
     vpnLikelyActive,
@@ -445,7 +458,7 @@ ipcMain.handle('vpn:check', async () => {
   };
 });
 
-ipcMain.handle('vpn:open-hma', async () => launchHmaApp());
+ipcMain.handle('vpn:open-app', async () => launchUrbanApp());
 
 ipcMain.handle('vpn:set-home-ip', (_, ip) => {
   const cfg = loadConfig();

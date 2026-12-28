@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VIC MUSE — Multi-Account Muse AI + HMA VPN</title>
+  <title>VIC MUSE — Multi-Account Muse AI + Urban VPN</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -47,15 +47,15 @@
         </div>
       </button>
 
-      <!-- HMA VPN Status Widget -->
-      <div id="vpnWidget" class="vpn-widget status-checking" title="Status HMA VPN & IP publik">
+      <!-- Urban VPN Status Widget -->
+      <div id="vpnWidget" class="vpn-widget status-checking" title="Status Urban VPN &amp; IP publik">
         <span id="vpnDot" class="vpn-dot"></span>
         <div class="vpn-info">
-          <span id="vpnStatusText" class="vpn-status-text">Mengecek HMA VPN...</span>
+          <span id="vpnStatusText" class="vpn-status-text">Mengecek Urban VPN...</span>
           <span id="vpnMetaText" class="vpn-meta-text">Mengambil IP publik</span>
         </div>
-        <button id="refreshVpnBtn" class="btn-chip" title="Refresh status IP & VPN">↻</button>
-        <button id="openHmaBtn" class="btn-chip btn-hma" title="Buka aplikasi HMA VPN di sistem">HMA</button>
+        <button id="refreshVpnBtn" class="btn-chip" title="Refresh status IP &amp; VPN">↻</button>
+        <button id="openHmaBtn" class="btn-chip btn-hma" title="Buka aplikasi Urban VPN di laptop/PC">Urban VPN</button>
       </div>
 
       <!-- Global Actions -->
@@ -92,10 +92,10 @@
     <!-- VPN Guard Alert Banner -->
     <div id="vpnGuardBanner" class="vpn-guard-banner hidden">
       <div class="vpn-guard-msg">
-        <strong>⚠ VPN Guard Aktif:</strong> HMA VPN belum terdeteksi aktif (IP belum berubah dari IP asli). Nyalakan HMA VPN terlebih dahulu agar semua akun aman di balik IP VPN.
+        <strong>⚠ VPN Guard Aktif:</strong> Urban VPN belum terdeteksi aktif (IP belum berubah dari IP asli). Nyalakan Urban VPN terlebih dahulu agar semua akun aman di balik IP VPN.
       </div>
       <div class="vpn-guard-actions">
-        <button id="bannerOpenHmaBtn" class="btn-primary-sm">Buka HMA VPN</button>
+        <button id="bannerOpenHmaBtn" class="btn-primary-sm">Buka Urban VPN</button>
         <button id="bannerRecheckBtn" class="btn-secondary-sm">Cek Ulang IP</button>
         <button id="bannerBypassBtn" class="btn-ghost-sm">Lanjutkan Saja</button>
       </div>
@@ -190,11 +190,11 @@
         </section>
 
         <section class="settings-section">
-          <h3>Integrasi HMA VPN &amp; Performa</h3>
+          <h3>Integrasi Urban VPN &amp; Performa</h3>
           <div class="toggle-row">
             <div>
               <div class="toggle-title">Aktifkan VPN Guard</div>
-              <div class="toggle-desc">Tampilkan peringatan jika IP belum berubah dari IP asli / HMA VPN belum terdeteksi.</div>
+              <div class="toggle-desc">Tampilkan peringatan jika IP belum berubah dari IP asli / Urban VPN belum terdeteksi.</div>
             </div>
             <input id="vpnGuardToggle" type="checkbox" class="switch-input" />
           </div>
