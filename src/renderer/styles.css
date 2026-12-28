@@ -80,9 +80,10 @@ html, body {
 .brand-logo-img-wrap {
   width: 34px;
   height: 34px;
-  background: #ffffff;
-  padding: 2px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  padding: 0;
+  border: none;
+  border-radius: 0;
 }
 
 .brand-logo-img {
@@ -90,6 +91,7 @@ html, body {
   height: 100%;
   object-fit: contain;
   display: block;
+  filter: drop-shadow(0 2px 6px rgba(239, 68, 68, 0.35));
 }
 
 .brand-text {
