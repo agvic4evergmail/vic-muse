@@ -144,6 +144,19 @@ jobs:
             console.log("Generated version.json:", manifest);
           '
 
+      - name: Normalize FTP server directory
+        id: ftp_cfg
+        env:
+          RAW_DIR: ${{ secrets.CPANEL_FTP_DIR }}
+        run: |
+          DIR="${RAW_DIR:-/public_html/vic-muse/}"
+          case "$DIR" in
+            */) ;;
+            *) DIR="${DIR}/" ;;
+          esac
+          echo "server_dir=$DIR" >> "$GITHUB_OUTPUT"
+          echo "Normalized server-dir: $DIR"
+
       - name: Deploy bundle to cPanel via FTP/FTPS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -153,7 +166,7 @@ jobs:
           protocol: ${{ secrets.CPANEL_FTP_PROTOCOL || 'ftps' }}
           port: ${{ secrets.CPANEL_FTP_PORT || '21' }}
           local-dir: ./deploy-bundle/
-          server-dir: ${{ secrets.CPANEL_FTP_DIR || '/public_html/vic-muse/' }}
+          server-dir: ${{ steps.ftp_cfg.outputs.server_dir }}
           dangerous-clean-slate: false
 
       - name: Publish GitHub Release (on tag v*)
