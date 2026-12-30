@@ -10,6 +10,8 @@
   <div class="app-shell">
     <!-- Top Header / Control Bar -->
     <header class="topbar">
+      <button id="toggleSidebarBtn" class="btn-icon" title="Buka/Tutup Panel Daftar 100+ Akun">☰</button>
+
       <div class="brand">
         <div class="brand-logo brand-logo-img-wrap">
           <img src="assets/logo.png" alt="VICCRY.ID" class="brand-logo-img" />
@@ -60,20 +62,17 @@
 
       <!-- Global Actions -->
       <div class="global-actions">
-        <button id="loadAllBtn" class="btn-secondary" title="Muat semua akun yang belum aktif">Muat Semua</button>
+        <button id="sleepAllIdleBtn" class="btn-secondary" title="Tidurkan semua akun idle (yang sedang proses tetap jalan)">💤 Tidurkan Idle</button>
         <button id="waOfferBtn" class="btn-wa-chip" title="Aplikasi gratis — butuh Key HMA VPN atau Akun Muse.ai? Chat WA">💬 Key &amp; Akun</button>
         <button id="settingsBtn" class="btn-icon" title="Pengaturan VIC MUSE">⚙</button>
       </div>
     </header>
 
-    <!-- Account Tab Strip (includes + Tambah Akun button) -->
-    <nav id="tabStrip" class="tab-strip" aria-label="Daftar Akun Muse AI"></nav>
-
-    <!-- Auto-Update Notification Banner -->
+    <!-- Auto-Update Notification Banner (GitHub Releases) -->
     <div id="updateBanner" class="update-banner hidden">
       <div class="update-banner-left">
         <div id="updateBannerMsg" class="update-banner-msg">
-          <strong>🚀 Update Tersedia:</strong> Versi baru VIC MUSE siap diunduh dari viccry.id/vic-muse.
+          <strong>🚀 Update Tersedia:</strong> Versi baru VIC MUSE siap diunduh dari GitHub.
         </div>
         <div id="updateProgressWrap" class="update-progress-wrap hidden">
           <div class="progress-track update-progress-track">
@@ -85,7 +84,7 @@
       <div class="vpn-guard-actions">
         <button id="downloadUpdateBtn" class="btn-primary-sm">Download Update</button>
         <button id="installUpdateBtn" class="btn-primary-sm hidden">Restart &amp; Install</button>
-        <button id="openUpdatePageBtn" class="btn-secondary-sm">Web</button>
+        <button id="openUpdatePageBtn" class="btn-secondary-sm">GitHub</button>
         <button id="dismissUpdateBtn" class="btn-ghost-sm">Nanti</button>
       </div>
     </div>
@@ -102,8 +101,61 @@
       </div>
     </div>
 
-    <!-- Main Workspace holding persistent isolated webviews -->
-    <main id="workspace" class="workspace mode-tabs"></main>
+    <!-- Main Body: Collapsible 100+ Account Sidebar + Workspace -->
+    <div class="main-body">
+      <aside id="accountSidebar" class="account-sidebar">
+        <!-- Smart Active Pool Controls -->
+        <div class="pool-bar">
+          <div class="pool-bar-top">
+            <span id="poolStatusLabel" class="pool-status-label">Pool Aktif: 0 / 5</span>
+            <select id="poolLimitSelect" class="pool-select" title="Batas maksimal akun aktif bersamaan agar laptop tidak lambat">
+              <option value="2">Max 2 Aktif</option>
+              <option value="4">Max 4 Aktif</option>
+              <option value="5">Max 5 Aktif</option>
+              <option value="8">Max 8 Aktif</option>
+              <option value="10">Max 10 Aktif</option>
+              <option value="15">Max 15 Aktif</option>
+              <option value="0">Tanpa Batas</option>
+            </select>
+          </div>
+          <label class="pool-autosleep-toggle" title="Otomatis tidurkan akun idle terlama saat membuka akun baru (akun yang sedang proses TIDAK akan ditidurkan)">
+            <input id="autoSleepCheckbox" type="checkbox" checked />
+            <span>Auto-Tidur tab idle (anti-lemot 100+ akun)</span>
+          </label>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="sidebar-search-wrap">
+          <input id="accountSearchInput" type="text" class="sidebar-search" placeholder="Cari akun, token, atau limit..." />
+        </div>
+
+        <div id="sidebarFilters" class="sidebar-filters">
+          <button class="filter-chip active" data-filter="all">Semua <span id="cntAll">10</span></button>
+          <button class="filter-chip" data-filter="active">🟢 Aktif <span id="cntActive">0</span></button>
+          <button class="filter-chip" data-filter="busy">⚡ Proses <span id="cntBusy">0</span></button>
+          <button class="filter-chip" data-filter="sleeping">💤 Tidur <span id="cntSleeping">10</span></button>
+          <button class="filter-chip" data-filter="limit">🔴 Limit <span id="cntLimit">0</span></button>
+        </div>
+
+        <!-- Scrollable 100+ Account List -->
+        <div id="accountList" class="account-list"></div>
+
+        <!-- Quick Batch Add Footer -->
+        <div class="sidebar-footer">
+          <button id="sidebarAdd1Btn" class="btn-sidebar-add">+1 Akun</button>
+          <button id="sidebarAdd10Btn" class="btn-sidebar-add">+10</button>
+          <button id="sidebarAdd25Btn" class="btn-sidebar-add">+25</button>
+        </div>
+      </aside>
+
+      <div class="content-column">
+        <!-- Account Tab Strip (Quick Bar for Active/Recent Tabs) -->
+        <nav id="tabStrip" class="tab-strip" aria-label="Tab Akun Muse AI"></nav>
+
+        <!-- Main Workspace holding persistent isolated webviews -->
+        <main id="workspace" class="workspace mode-tabs"></main>
+      </div>
+    </div>
 
     <!-- Performance Monitor Popover -->
     <aside id="perfPanel" class="perf-panel hidden" aria-label="Monitor Kinerja Device">
@@ -149,8 +201,8 @@
           <strong id="perfActiveTabsVal">0 / 10</strong>
         </div>
         <div class="perf-stat-item">
-          <span class="perf-stat-label">Proses App</span>
-          <strong id="perfProcVal">--</strong>
+          <span class="perf-stat-label">Sedang Proses</span>
+          <strong id="perfBusyTabsVal">0</strong>
         </div>
         <div class="perf-stat-item">
           <span class="perf-stat-label">Estimasi Batas</span>
@@ -163,13 +215,50 @@
       </div>
 
       <div class="perf-panel-actions">
-        <button id="sleepInactiveBtn" class="btn-secondary-sm" title="Bebaskan RAM dari tab yang tidak sedang tampil tanpa logout">💤 Tidurkan Tab Lain (Hemat RAM)</button>
+        <button id="sleepInactiveBtn" class="btn-secondary-sm" title="Bebaskan RAM dari semua tab idle (tab yang sedang proses tetap aman)">💤 Tidurkan Tab Idle</button>
         <button id="addAccountFromPerfBtn" class="btn-primary-sm">+ Tambah Akun</button>
       </div>
     </aside>
 
     <!-- Status Toast -->
     <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <!-- Quick Edit Token & Limit Modal -->
+  <div id="tokenModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="tokenModalTitle">Edit Info Token &amp; Limit</h2>
+        <button id="closeTokenModalBtn" class="btn-icon">✕</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label class="field-label" for="tokenAccountNameInput">Nama Akun</label>
+          <input id="tokenAccountNameInput" type="text" class="text-input" placeholder="Akun 1" />
+        </div>
+        <div>
+          <label class="field-label" for="tokenValueInput">Jumlah Token (contoh: 1B, 30B, 450M)</label>
+          <input id="tokenValueInput" type="text" class="text-input" placeholder="Contoh: 1B Token" />
+        </div>
+        <div>
+          <label class="field-label" for="limitValueInput">Catatan Limit / Kuota</label>
+          <input id="limitValueInput" type="text" class="text-input" placeholder="Contoh: Sisa 80% / Reset jam 00:00" />
+        </div>
+        <div>
+          <label class="field-label" for="limitStatusSelect">Status Limit</label>
+          <select id="limitStatusSelect" class="text-input">
+            <option value="unknown">Belum Dicek</option>
+            <option value="ok">🟢 Aman</option>
+            <option value="low">🟡 Hampir Habis</option>
+            <option value="limit">🔴 Sudah Limit</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelTokenModalBtn" class="btn-ghost">Batal</button>
+        <button id="saveTokenModalBtn" class="btn-primary">Simpan</button>
+      </div>
+    </div>
   </div>
 
   <!-- Settings Modal -->
@@ -191,7 +280,7 @@
         </section>
 
         <section class="settings-section">
-          <h3>Integrasi HMA VPN &amp; Performa</h3>
+          <h3>Integrasi HMA VPN &amp; Performa 100+ Akun</h3>
           <div class="toggle-row">
             <div>
               <div class="toggle-title">Aktifkan VPN Guard</div>
@@ -213,10 +302,10 @@
 
           <div class="toggle-row">
             <div>
-              <div class="toggle-title">Auto-Load Semua Akun Saat Aplikasi Dibuka</div>
-              <div class="toggle-desc">Jika dimatikan, akun dimuat saat tab dibuka (sangat disarankan jika akun &gt; 10 agar hemat RAM).</div>
+              <div class="toggle-title">Auto-Tidur Tab Idle (Smart Pool)</div>
+              <div class="toggle-desc">Otomatis menutup proses RAM tab idle terlama saat membuka akun baru melebihi batas pool. Akun yang sedang proses tidak akan disentuh.</div>
             </div>
-            <input id="autoLoadAllToggle" type="checkbox" class="switch-input" />
+            <input id="autoSleepToggle" type="checkbox" class="switch-input" />
           </div>
         </section>
 
@@ -224,9 +313,10 @@
           <div class="section-header-row">
             <h3 id="accountSettingsHeading">Daftar Akun (10 Akun)</h3>
             <div class="batch-add-actions">
-              <button id="add1AccBtn" class="btn-secondary-sm">+1 Akun</button>
-              <button id="add5AccBtn" class="btn-secondary-sm">+5 Akun</button>
-              <button id="add10AccBtn" class="btn-secondary-sm">+10 Akun</button>
+              <button id="add1AccBtn" class="btn-secondary-sm">+1</button>
+              <button id="add10AccBtn" class="btn-secondary-sm">+10</button>
+              <button id="add25AccBtn" class="btn-secondary-sm">+25</button>
+              <button id="add50AccBtn" class="btn-secondary-sm">+50</button>
             </div>
           </div>
           <div id="accountSettingsList" class="account-settings-list"></div>
@@ -245,13 +335,13 @@
         </section>
 
         <section class="settings-section">
-          <h3>Update Aplikasi</h3>
+          <h3>Update Aplikasi (Otomatis dari GitHub)</h3>
           <div class="home-ip-box">
             <div>
               <div class="toggle-title">Versi VIC MUSE Saat Ini</div>
-              <div id="appVersionDisplay" class="toggle-desc">v1.0.0</div>
+              <div id="appVersionDisplay" class="toggle-desc">v1.1.0</div>
             </div>
-            <button id="checkUpdateBtn" class="btn-secondary-sm">Cek Update dari viccry.id</button>
+            <button id="checkUpdateBtn" class="btn-secondary-sm">Cek Update dari GitHub</button>
           </div>
         </section>
 

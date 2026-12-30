@@ -39,12 +39,20 @@ function getDefaultConfig() {
     vpnGuard: false,
     homeIp: null,
     autoLoadAll: false,
+    maxActiveTabs: 5, // Smart active pool limit for 100+ accounts (0 = unlimited)
+    autoSleepEnabled: true, // Auto-sleep oldest idle tab when exceeding maxActiveTabs
+    sidebarOpen: true,
     nextAccountId: 11,
     accounts: Array.from({ length: 10 }, (_, idx) => ({
       id: idx + 1,
       name: `Akun ${idx + 1}`,
       color: ACCOUNT_COLORS[idx % ACCOUNT_COLORS.length],
       customUrl: '',
+      tokenText: '',
+      limitText: '',
+      limitStatus: 'unknown', // 'ok' | 'low' | 'limit' | 'unknown'
+      manualBusy: false,
+      lastActiveAt: null,
     })),
   };
 }
@@ -69,6 +77,11 @@ function loadConfig() {
         name: acc.name || `Akun ${idx + 1}`,
         color: acc.color || ACCOUNT_COLORS[idx % ACCOUNT_COLORS.length],
         customUrl: acc.customUrl || '',
+        tokenText: acc.tokenText || '',
+        limitText: acc.limitText || '',
+        limitStatus: acc.limitStatus || 'unknown',
+        manualBusy: Boolean(acc.manualBusy),
+        lastActiveAt: acc.lastActiveAt || null,
       }));
 
       const maxId = normalizedAccounts.reduce((max, a) => Math.max(max, a.id), 0);
@@ -481,6 +494,9 @@ ipcMain.handle('external:open', (_, url) => {
   }
 });
 
+const GITHUB_REPO = 'agvic4evergmail/vic-muse';
+const GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
 const UPDATE_BASE_URL = 'https://viccry.id/vic-muse/';
 const UPDATE_MANIFEST_URL = `${UPDATE_BASE_URL}version.json`;
 
@@ -557,7 +573,61 @@ function compareSemver(a, b) {
   return 0;
 }
 
+async function checkGitHubReleaseUpdate() {
+  const currentVersion = app.getVersion();
+  const res = await fetch(GITHUB_LATEST_RELEASE_API, {
+    signal: AbortSignal.timeout(6000),
+    headers: {
+      'User-Agent': `VIC-MUSE/${currentVersion}`,
+      Accept: 'application/vnd.github+json',
+    },
+  });
+  if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
+  const data = await res.json();
+  const latestVersion = String(data.tag_name || currentVersion).replace(/^v/i, '');
+  const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+
+  const pickAsset = (re) => assets.find((a) => re.test(a.name || ''))?.browser_download_url || '';
+  const downloadUrl =
+    process.platform === 'darwin'
+      ? pickAsset(/-mac-.*\.dmg$/i) || pickAsset(/\.dmg$/i)
+      : process.platform === 'win32'
+        ? pickAsset(/-win-.*\.exe$/i) || pickAsset(/\.exe$/i) || pickAsset(/-win-.*\.zip$/i)
+        : '';
+
+  const notes = String(data.body || data.name || '')
+    .replace(/[#*`]/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)[0] || `Rilis terbaru v${latestVersion} di GitHub.`;
+
+  const result = {
+    ok: true,
+    mode: 'manifest',
+    source: 'github',
+    currentVersion,
+    latestVersion,
+    hasUpdate,
+    downloadUrl: downloadUrl || data.html_url || GITHUB_RELEASES_PAGE,
+    downloadPage: data.html_url || GITHUB_RELEASES_PAGE,
+    notes,
+  };
+
+  if (hasUpdate) {
+    activeUpdateMode = 'manifest';
+    pendingManifestUpdate = result;
+  }
+  return result;
+}
+
 async function checkManifestUpdate() {
+  try {
+    return await checkGitHubReleaseUpdate();
+  } catch {
+    // Fallback to viccry.id/vic-muse/version.json if GitHub API is rate-limited
+  }
+
   const currentVersion = app.getVersion();
   const res = await fetch(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`, {
     signal: AbortSignal.timeout(6000),
@@ -575,12 +645,13 @@ async function checkManifestUpdate() {
         ? data.winExe || data.winZip
         : '';
 
-  const downloadPage = data.downloadPage || UPDATE_BASE_URL;
-  const downloadUrl = relPath ? new URL(relPath, downloadPage).toString() : downloadPage;
+  const downloadPage = data.githubReleaseUrl || data.downloadPage || UPDATE_BASE_URL;
+  const downloadUrl = relPath ? new URL(relPath, UPDATE_BASE_URL).toString() : downloadPage;
 
   const result = {
     ok: true,
     mode: 'manifest',
+    source: 'github-via-manifest',
     currentVersion,
     latestVersion,
     hasUpdate,

@@ -1,4 +1,4 @@
-name: Build & Auto-Deploy VIC MUSE to cPanel
+name: Build, GitHub Release & Auto-Deploy VIC MUSE
 
 on:
   push:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build-mac:
-    name: Build macOS (.dmg & .zip)
+    name: Build macOS (.dmg)
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -82,8 +82,8 @@ jobs:
             dist/latest.yml
           if-no-files-found: error
 
-  deploy-cpanel:
-    name: Deploy to cPanel (viccry.id/vic-muse)
+  release-and-deploy:
+    name: Publish GitHub Release & Deploy Landing Page to cPanel
     needs: [build-mac, build-win]
     runs-on: ubuntu-latest
     steps:
@@ -94,30 +94,34 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: vic-muse-mac
-          path: deploy-bundle/downloads
+          path: release-assets
 
       - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
           name: vic-muse-win
-          path: deploy-bundle/downloads
+          path: release-assets
 
-      - name: Prepare web-vic-muse & version.json
+      - name: Read version & prepare cPanel landing bundle
+        id: meta
         env:
           INPUT_NOTES: ${{ github.event.inputs.release_notes }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
+          mkdir -p deploy-bundle
           cp -r web-vic-muse/* deploy-bundle/
           node -e '
             const fs = require("fs");
             const path = require("path");
             const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-            const dlDir = path.join("deploy-bundle", "downloads");
-            const files = fs.readdirSync(dlDir);
+            const version = pkg.version;
+            const tag = "v" + version;
+            const baseGhUrl = "https://github.com/agvic4evergmail/vic-muse/releases/download/" + tag + "/";
+
+            const files = fs.readdirSync("release-assets");
             const findFile = (re) => files.find((f) => re.test(f));
 
             const macDmg = findFile(/-mac-.*\.dmg$/i);
-            const macZip = findFile(/-mac-.*\.zip$/i);
             const winExe = findFile(/-win-.*\.exe$/i) || findFile(/\.exe$/i);
             const winZip = findFile(/-win-.*\.zip$/i);
 
@@ -126,13 +130,14 @@ jobs:
               .trim();
 
             const manifest = {
-              version: pkg.version,
+              version,
+              tag,
               releasedAt: new Date().toISOString(),
               downloadPage: "https://viccry.id/vic-muse/",
-              macDmg: macDmg ? "./downloads/" + macDmg : "",
-              macZip: macZip ? "./downloads/" + macZip : "",
-              winExe: winExe ? "./downloads/" + winExe : "",
-              winZip: winZip ? "./downloads/" + winZip : "",
+              githubReleaseUrl: "https://github.com/agvic4evergmail/vic-muse/releases/tag/" + tag,
+              macDmg: macDmg ? baseGhUrl + encodeURIComponent(macDmg) : "",
+              winExe: winExe ? baseGhUrl + encodeURIComponent(winExe) : "",
+              winZip: winZip ? baseGhUrl + encodeURIComponent(winZip) : "",
               notes
             };
 
@@ -140,15 +145,26 @@ jobs:
               path.join("deploy-bundle", "version.json"),
               JSON.stringify(manifest, null, 2) + "\n"
             );
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "tag=" + tag + "\nversion=" + version + "\n");
             console.log("Generated version.json:", manifest);
           '
+
+      - name: Publish GitHub Release (Source for App Auto-Update)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: VIC MUSE ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release-assets/*
 
       - name: Normalize FTP server directory
         id: ftp_cfg
         env:
           RAW_DIR: ${{ secrets.CPANEL_FTP_DIR }}
         run: |
-          DIR="${RAW_DIR:-/public_html/vic-muse/}"
+          DIR="${RAW_DIR:-/}"
           case "$DIR" in
             */) ;;
             *) DIR="${DIR}/" ;;
@@ -156,7 +172,7 @@ jobs:
           echo "server_dir=$DIR" >> "$GITHUB_OUTPUT"
           echo "Normalized server-dir: $DIR"
 
-      - name: Deploy bundle to cPanel via FTP/FTPS
+      - name: Deploy lightweight landing page & version.json to cPanel
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.CPANEL_FTP_SERVER }}
@@ -165,15 +181,7 @@ jobs:
           protocol: ${{ secrets.CPANEL_FTP_PROTOCOL || 'ftps' }}
           port: ${{ secrets.CPANEL_FTP_PORT || '21' }}
           security: loose
-          timeout: 300000
+          timeout: 120000
           local-dir: ./deploy-bundle/
           server-dir: ${{ steps.ftp_cfg.outputs.server_dir }}
           dangerous-clean-slate: false
-
-      - name: Publish GitHub Release (on tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          files: |
-            deploy-bundle/downloads/*

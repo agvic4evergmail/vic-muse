@@ -1,7 +1,7 @@
 {
   "name": "vic-muse",
-  "version": "1.0.0",
-  "description": "VIC MUSE — Multi-Account Manager (10 Akun Muse AI) dengan Integrasi Monitor HMA VPN",
+  "version": "1.1.0",
+  "description": "VIC MUSE — Multi-Account Manager 100+ Akun Muse AI dengan Smart Auto-Sleep, Monitor HMA VPN & Kinerja Device",
   "main": "src/main.js",
   "author": "viccry.id",
   "license": "MIT",
@@ -25,8 +25,10 @@
     "productName": "VIC MUSE",
     "publish": [
       {
-        "provider": "generic",
-        "url": "https://viccry.id/vic-muse/downloads/"
+        "provider": "github",
+        "owner": "agvic4evergmail",
+        "repo": "vic-muse",
+        "releaseType": "release"
       }
     ],
     "directories": {
