@@ -10,7 +10,7 @@
   <div class="app-shell">
     <!-- Top Header / Control Bar -->
     <header class="topbar">
-      <button id="toggleSidebarBtn" class="btn-icon" title="Buka/Tutup Panel Daftar 100+ Akun">☰</button>
+      <button id="toggleSidebarBtn" class="btn-icon" title="Buka/Tutup Panel Kategori & Daftar Akun">☰</button>
 
       <div class="brand">
         <div class="brand-logo brand-logo-img-wrap">
@@ -24,11 +24,11 @@
 
       <!-- Layout Switcher -->
       <div class="layout-controls" role="group" aria-label="Mode Tampilan">
-        <button class="btn-seg active" data-mode="tabs" title="Mode Tab (Cmd/Ctrl + 1..9)">Tab</button>
+        <button class="btn-seg active" data-mode="tabs" title="Mode Fokus 1 Akun (Cmd/Ctrl + 1..9)">Fokus</button>
         <button class="btn-seg" data-mode="grid" data-preset="2x2" title="Tampilkan 4 akun per halaman">2×2</button>
         <button class="btn-seg" data-mode="grid" data-preset="3x2" title="Tampilkan 6 akun per halaman">3×2</button>
         <button class="btn-seg" data-mode="grid" data-preset="4x2" title="Tampilkan 8 akun per halaman">4×2</button>
-        <button class="btn-seg" data-mode="grid" data-preset="5x2" title="Tampilkan 10 akun per halaman">5×2</button>
+        <button class="btn-seg" data-mode="grid" data-preset="5x2" title="Tampilkan 10 akun per halaman (1 Kategori Penuh)">5×2</button>
       </div>
 
       <!-- Grid Pagination -->
@@ -101,7 +101,7 @@
       </div>
     </div>
 
-    <!-- Main Body: Collapsible 100+ Account Sidebar + Workspace -->
+    <!-- Main Body: Collapsible Category & Account Sidebar + Full-Height Workspace (NO Top Tab Strip) -->
     <div class="main-body">
       <aside id="accountSidebar" class="account-sidebar">
         <!-- Smart Active Pool Controls -->
@@ -120,8 +120,19 @@
           </div>
           <label class="pool-autosleep-toggle" title="Otomatis tidurkan akun idle terlama saat membuka akun baru (akun yang sedang proses TIDAK akan ditidurkan)">
             <input id="autoSleepCheckbox" type="checkbox" checked />
-            <span>Auto-Tidur tab idle (anti-lemot 100+ akun)</span>
+            <span>Auto-Tidur tab idle (anti-lemot)</span>
           </label>
+        </div>
+
+        <!-- Category Selector Bar (Max 10 Akun per Kategori) -->
+        <div class="category-bar">
+          <div class="category-row">
+            <select id="categorySelect" class="category-select" title="Pilih kategori (maksimal 10 akun per kategori)"></select>
+            <button id="addCategoryBtn" class="mini-btn" title="Tambah kategori baru">+</button>
+            <button id="renameCategoryBtn" class="mini-btn" title="Ganti nama kategori aktif">✎</button>
+            <button id="deleteCategoryBtn" class="mini-btn danger-mini" title="Hapus kategori aktif">🗑</button>
+          </div>
+          <div id="categoryMetaInfo" class="category-meta-info">Maksimal 10 akun per kategori</div>
         </div>
 
         <!-- Search & Filter -->
@@ -137,22 +148,31 @@
           <button class="filter-chip" data-filter="limit">🔴 Limit <span id="cntLimit">0</span></button>
         </div>
 
-        <!-- Scrollable 100+ Account List -->
+        <!-- Bulk Selection Bar -->
+        <div class="bulk-select-bar">
+          <label class="bulk-select-all">
+            <input id="selectAllCheckbox" type="checkbox" />
+            <span id="selectedCountLabel">Pilih Semua</span>
+          </label>
+          <div id="bulkActionBtns" class="bulk-action-btns hidden">
+            <button id="bulkEditBtn" class="mini-btn primary-mini" title="Edit massal akun terpilih">✎ Edit</button>
+            <button id="bulkSleepBtn" class="mini-btn" title="Tidurkan semua akun terpilih">💤</button>
+            <button id="bulkDeleteBtn" class="mini-btn danger-mini" title="Hapus massal akun terpilih">🗑 Hapus</button>
+          </div>
+        </div>
+
+        <!-- Scrollable Account List -->
         <div id="accountList" class="account-list"></div>
 
-        <!-- Quick Batch Add Footer -->
+        <!-- Quick Add & Bulk Add Footer -->
         <div class="sidebar-footer">
-          <button id="sidebarAdd1Btn" class="btn-sidebar-add">+1 Akun</button>
-          <button id="sidebarAdd10Btn" class="btn-sidebar-add">+10</button>
-          <button id="sidebarAdd25Btn" class="btn-sidebar-add">+25</button>
+          <button id="sidebarAdd1Btn" class="btn-sidebar-add" title="Tambah 1 akun di kategori aktif">+1 Akun</button>
+          <button id="openBulkAddBtn" class="btn-sidebar-bulk" title="Tambah banyak akun sekaligus (otomatis dibagi maks 10/kategori)">+ Bulk Akun</button>
         </div>
       </aside>
 
       <div class="content-column">
-        <!-- Account Tab Strip (Quick Bar for Active/Recent Tabs) -->
-        <nav id="tabStrip" class="tab-strip" aria-label="Tab Akun Muse AI"></nav>
-
-        <!-- Main Workspace holding persistent isolated webviews -->
+        <!-- Main Workspace holding persistent isolated webviews (full height, no top tab bar) -->
         <main id="workspace" class="workspace mode-tabs"></main>
       </div>
     </div>
@@ -216,7 +236,7 @@
 
       <div class="perf-panel-actions">
         <button id="sleepInactiveBtn" class="btn-secondary-sm" title="Bebaskan RAM dari semua tab idle (tab yang sedang proses tetap aman)">💤 Tidurkan Tab Idle</button>
-        <button id="addAccountFromPerfBtn" class="btn-primary-sm">+ Tambah Akun</button>
+        <button id="addAccountFromPerfBtn" class="btn-primary-sm">+ Bulk Akun</button>
       </div>
     </aside>
 
@@ -224,17 +244,122 @@
     <div id="toast" class="toast hidden"></div>
   </div>
 
-  <!-- Quick Edit Token & Limit Modal -->
+  <!-- Bulk Add Accounts Modal -->
+  <div id="bulkAddModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-md">
+      <div class="modal-header">
+        <h2>Tambah Akun Secara Bulk</h2>
+        <button id="closeBulkAddBtn" class="btn-icon">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="bulk-mode-tabs">
+          <button id="bulkTabGenerate" class="btn-seg active" type="button">Generate Cepat</button>
+          <button id="bulkTabPaste" class="btn-seg" type="button">Paste Daftar Akun</button>
+        </div>
+
+        <div id="bulkGeneratePane" class="bulk-pane">
+          <div class="bulk-grid-2">
+            <div>
+              <label class="field-label" for="bulkAddCount">Jumlah Akun</label>
+              <input id="bulkAddCount" type="number" min="1" max="200" value="10" class="text-input" />
+            </div>
+            <div>
+              <label class="field-label" for="bulkAddPrefix">Awalan Nama</label>
+              <input id="bulkAddPrefix" type="text" value="Akun" class="text-input" placeholder="Mis. Muse / Akun" />
+            </div>
+          </div>
+          <div class="bulk-grid-2">
+            <div>
+              <label class="field-label" for="bulkAddToken">Token Default (opsional)</label>
+              <input id="bulkAddToken" type="text" class="text-input" placeholder="Mis. 1B / 30B" />
+            </div>
+            <div>
+              <label class="field-label" for="bulkAddTargetCat">Mulai di Kategori</label>
+              <select id="bulkAddTargetCat" class="text-input"></select>
+            </div>
+          </div>
+          <p class="field-hint">Jika kategori tujuan sudah penuh (10/10 akun), sisa akun otomatis dibuatkan kategori baru (maksimal 10 akun per kategori).</p>
+        </div>
+
+        <div id="bulkPastePane" class="bulk-pane hidden">
+          <label class="field-label" for="bulkPasteText">Tempel Daftar Akun (1 baris = 1 akun)</label>
+          <textarea id="bulkPasteText" class="text-area" rows="7" placeholder="Format: Nama Akun | Token | URL (Token & URL opsional)&#10;Contoh:&#10;Muse 01 | 1B&#10;Muse 02 | 30B | https://muse.ai&#10;Muse 03"></textarea>
+          <p class="field-hint">Otomatis dimasukkan ke kategori terpilih dan dipecah maksimal 10 akun per kategori.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelBulkAddBtn" class="btn-ghost">Batal</button>
+        <button id="confirmBulkAddBtn" class="btn-primary">Tambahkan Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk Edit Accounts Modal -->
+  <div id="bulkEditModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-md">
+      <div class="modal-header">
+        <h2 id="bulkEditTitle">Bulk Edit Akun Terpilih</h2>
+        <button id="closeBulkEditBtn" class="btn-icon">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="field-hint">Kosongkan kolom yang tidak ingin diubah. Perubahan hanya diterapkan ke akun yang dicentang.</p>
+        <div class="bulk-grid-2">
+          <div>
+            <label class="field-label" for="bulkEditRenamePrefix">Ganti Nama Massal (Awalan)</label>
+            <input id="bulkEditRenamePrefix" type="text" class="text-input" placeholder="Mis. Batch A (jadi Batch A 1, 2...)" />
+          </div>
+          <div>
+            <label class="field-label" for="bulkEditCategory">Pindahkan ke Kategori</label>
+            <select id="bulkEditCategory" class="text-input"></select>
+          </div>
+        </div>
+        <div class="bulk-grid-2">
+          <div>
+            <label class="field-label" for="bulkEditToken">Set Jumlah Token</label>
+            <input id="bulkEditToken" type="text" class="text-input" placeholder="Mis. 1B / 30B (kosong = tidak ubah)" />
+          </div>
+          <div>
+            <label class="field-label" for="bulkEditLimitStatus">Set Status Limit</label>
+            <select id="bulkEditLimitStatus" class="text-input">
+              <option value="">-- Tidak Diubah --</option>
+              <option value="ok">🟢 Aman</option>
+              <option value="low">🟡 Hampir Habis</option>
+              <option value="limit">🔴 Sudah Limit</option>
+              <option value="unknown">Belum Dicek</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="bulkEditLimitText">Set Catatan Limit</label>
+          <input id="bulkEditLimitText" type="text" class="text-input" placeholder="Mis. Reset besok / Kuota penuh (kosong = tidak ubah)" />
+        </div>
+        <div>
+          <label class="field-label" for="bulkEditUrl">Set URL Khusus</label>
+          <input id="bulkEditUrl" type="url" class="text-input" placeholder="Kosong = tidak ubah (ketik DEFAULT untuk reset ke URL utama)" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelBulkEditBtn" class="btn-ghost">Batal</button>
+        <button id="confirmBulkEditBtn" class="btn-primary">Terapkan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Edit Single Token & Limit Modal -->
   <div id="tokenModal" class="modal-backdrop hidden">
     <div class="modal-card modal-card-sm">
       <div class="modal-header">
-        <h2 id="tokenModalTitle">Edit Info Token &amp; Limit</h2>
+        <h2 id="tokenModalTitle">Edit Info Akun, Token &amp; Limit</h2>
         <button id="closeTokenModalBtn" class="btn-icon">✕</button>
       </div>
       <div class="modal-body">
         <div>
           <label class="field-label" for="tokenAccountNameInput">Nama Akun</label>
           <input id="tokenAccountNameInput" type="text" class="text-input" placeholder="Akun 1" />
+        </div>
+        <div>
+          <label class="field-label" for="tokenCategorySelect">Kategori (Maks 10 akun/kategori)</label>
+          <select id="tokenCategorySelect" class="text-input"></select>
         </div>
         <div>
           <label class="field-label" for="tokenValueInput">Jumlah Token (contoh: 1B, 30B, 450M)</label>
@@ -310,19 +435,6 @@
         </section>
 
         <section class="settings-section">
-          <div class="section-header-row">
-            <h3 id="accountSettingsHeading">Daftar Akun (10 Akun)</h3>
-            <div class="batch-add-actions">
-              <button id="add1AccBtn" class="btn-secondary-sm">+1</button>
-              <button id="add10AccBtn" class="btn-secondary-sm">+10</button>
-              <button id="add25AccBtn" class="btn-secondary-sm">+25</button>
-              <button id="add50AccBtn" class="btn-secondary-sm">+50</button>
-            </div>
-          </div>
-          <div id="accountSettingsList" class="account-settings-list"></div>
-        </section>
-
-        <section class="settings-section">
           <h3>Butuh Key HMA VPN atau Akun Muse.ai? (Aplikasi Gratis)</h3>
           <div class="softsell-box">
             <div class="softsell-items">
@@ -339,7 +451,7 @@
           <div class="home-ip-box">
             <div>
               <div class="toggle-title">Versi VIC MUSE Saat Ini</div>
-              <div id="appVersionDisplay" class="toggle-desc">v1.1.0</div>
+              <div id="appVersionDisplay" class="toggle-desc">v1.2.0</div>
             </div>
             <button id="checkUpdateBtn" class="btn-secondary-sm">Cek Update dari GitHub</button>
           </div>

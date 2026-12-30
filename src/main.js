@@ -31,6 +31,8 @@ const ACCOUNT_COLORS = [
   '#10b981',
 ];
 
+const MAX_ACCOUNTS_PER_CATEGORY = 10;
+
 function getDefaultConfig() {
   return {
     targetUrl: 'https://muse.ai',
@@ -42,11 +44,17 @@ function getDefaultConfig() {
     maxActiveTabs: 5, // Smart active pool limit for 100+ accounts (0 = unlimited)
     autoSleepEnabled: true, // Auto-sleep oldest idle tab when exceeding maxActiveTabs
     sidebarOpen: true,
+    activeCategoryId: 'cat-1',
+    nextCategoryId: 2,
+    categories: [
+      { id: 'cat-1', name: 'Kategori 1' },
+    ],
     nextAccountId: 11,
     accounts: Array.from({ length: 10 }, (_, idx) => ({
       id: idx + 1,
       name: `Akun ${idx + 1}`,
       color: ACCOUNT_COLORS[idx % ACCOUNT_COLORS.length],
+      categoryId: 'cat-1',
       customUrl: '',
       tokenText: '',
       limitText: '',
@@ -72,17 +80,60 @@ function loadConfig() {
           ? parsed.accounts
           : defaults.accounts;
 
-      const normalizedAccounts = rawAccounts.map((acc, idx) => ({
-        id: Number(acc.id) || idx + 1,
-        name: acc.name || `Akun ${idx + 1}`,
-        color: acc.color || ACCOUNT_COLORS[idx % ACCOUNT_COLORS.length],
-        customUrl: acc.customUrl || '',
-        tokenText: acc.tokenText || '',
-        limitText: acc.limitText || '',
-        limitStatus: acc.limitStatus || 'unknown',
-        manualBusy: Boolean(acc.manualBusy),
-        lastActiveAt: acc.lastActiveAt || null,
-      }));
+      // Ensure categories exist & enforce max 10 accounts per category on migration
+      let categories =
+        Array.isArray(parsed.categories) && parsed.categories.length > 0
+          ? parsed.categories.map((c, idx) => ({
+              id: String(c.id || `cat-${idx + 1}`),
+              name: String(c.name || `Kategori ${idx + 1}`),
+            }))
+          : [];
+
+      let nextCategoryId = Math.max(Number(parsed.nextCategoryId) || 1, categories.length + 1);
+      const catCounts = new Map();
+      categories.forEach((c) => catCounts.set(c.id, 0));
+
+      const ensureCategoryWithSlot = (preferredId) => {
+        if (preferredId && catCounts.has(preferredId) && catCounts.get(preferredId) < MAX_ACCOUNTS_PER_CATEGORY) {
+          return preferredId;
+        }
+        for (const c of categories) {
+          if ((catCounts.get(c.id) || 0) < MAX_ACCOUNTS_PER_CATEGORY) {
+            return c.id;
+          }
+        }
+        const newId = `cat-${nextCategoryId++}`;
+        categories.push({ id: newId, name: `Kategori ${categories.length + 1}` });
+        catCounts.set(newId, 0);
+        return newId;
+      };
+
+      const normalizedAccounts = rawAccounts.map((acc, idx) => {
+        const catId = ensureCategoryWithSlot(acc.categoryId);
+        catCounts.set(catId, (catCounts.get(catId) || 0) + 1);
+        return {
+          id: Number(acc.id) || idx + 1,
+          name: acc.name || `Akun ${idx + 1}`,
+          color: acc.color || ACCOUNT_COLORS[idx % ACCOUNT_COLORS.length],
+          categoryId: catId,
+          customUrl: acc.customUrl || '',
+          tokenText: acc.tokenText || '',
+          limitText: acc.limitText || '',
+          limitStatus: acc.limitStatus || 'unknown',
+          manualBusy: Boolean(acc.manualBusy),
+          lastActiveAt: acc.lastActiveAt || null,
+        };
+      });
+
+      if (categories.length === 0) {
+        categories = [{ id: 'cat-1', name: 'Kategori 1' }];
+        nextCategoryId = 2;
+      }
+
+      const activeCategoryId =
+        parsed.activeCategoryId === 'all' || categories.some((c) => c.id === parsed.activeCategoryId)
+          ? parsed.activeCategoryId
+          : categories[0].id;
 
       const maxId = normalizedAccounts.reduce((max, a) => Math.max(max, a.id), 0);
       const nextAccountId = Math.max(Number(parsed.nextAccountId) || 0, maxId + 1);
@@ -90,6 +141,9 @@ function loadConfig() {
       return {
         ...defaults,
         ...parsed,
+        categories,
+        activeCategoryId,
+        nextCategoryId,
         nextAccountId,
         accounts: normalizedAccounts,
       };

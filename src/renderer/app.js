@@ -1,3 +1,5 @@
+const MAX_ACCOUNTS_PER_CATEGORY = 10;
+
 const ACCOUNT_COLORS = [
   '#6366f1',
   '#8b5cf6',
@@ -30,6 +32,10 @@ let sidebarFilter = 'all';
 let sidebarSearch = '';
 let editingTokenAccountId = null;
 let saveConfigTimer = null;
+let bulkAddMode = 'generate'; // 'generate' | 'paste'
+
+// Selected account IDs for bulk edit / delete / sleep
+const selectedAccountIds = new Set();
 
 // Tracks runtime state per account.id
 const slots = new Map();
@@ -40,6 +46,11 @@ const el = {
   poolStatusLabel: document.getElementById('poolStatusLabel'),
   poolLimitSelect: document.getElementById('poolLimitSelect'),
   autoSleepCheckbox: document.getElementById('autoSleepCheckbox'),
+  categorySelect: document.getElementById('categorySelect'),
+  addCategoryBtn: document.getElementById('addCategoryBtn'),
+  renameCategoryBtn: document.getElementById('renameCategoryBtn'),
+  deleteCategoryBtn: document.getElementById('deleteCategoryBtn'),
+  categoryMetaInfo: document.getElementById('categoryMetaInfo'),
   accountSearchInput: document.getElementById('accountSearchInput'),
   sidebarFilters: document.getElementById('sidebarFilters'),
   cntAll: document.getElementById('cntAll'),
@@ -47,12 +58,16 @@ const el = {
   cntBusy: document.getElementById('cntBusy'),
   cntSleeping: document.getElementById('cntSleeping'),
   cntLimit: document.getElementById('cntLimit'),
+  selectAllCheckbox: document.getElementById('selectAllCheckbox'),
+  selectedCountLabel: document.getElementById('selectedCountLabel'),
+  bulkActionBtns: document.getElementById('bulkActionBtns'),
+  bulkEditBtn: document.getElementById('bulkEditBtn'),
+  bulkSleepBtn: document.getElementById('bulkSleepBtn'),
+  bulkDeleteBtn: document.getElementById('bulkDeleteBtn'),
   accountList: document.getElementById('accountList'),
   sidebarAdd1Btn: document.getElementById('sidebarAdd1Btn'),
-  sidebarAdd10Btn: document.getElementById('sidebarAdd10Btn'),
-  sidebarAdd25Btn: document.getElementById('sidebarAdd25Btn'),
+  openBulkAddBtn: document.getElementById('openBulkAddBtn'),
   accountCountSub: document.getElementById('accountCountSub'),
-  tabStrip: document.getElementById('tabStrip'),
   workspace: document.getElementById('workspace'),
   gridPager: document.getElementById('gridPager'),
   gridPageLabel: document.getElementById('gridPageLabel'),
@@ -102,15 +117,44 @@ const el = {
   bannerRecheckBtn: document.getElementById('bannerRecheckBtn'),
   bannerBypassBtn: document.getElementById('bannerBypassBtn'),
   toast: document.getElementById('toast'),
+  // Bulk Add Modal
+  bulkAddModal: document.getElementById('bulkAddModal'),
+  closeBulkAddBtn: document.getElementById('closeBulkAddBtn'),
+  cancelBulkAddBtn: document.getElementById('cancelBulkAddBtn'),
+  confirmBulkAddBtn: document.getElementById('confirmBulkAddBtn'),
+  bulkTabGenerate: document.getElementById('bulkTabGenerate'),
+  bulkTabPaste: document.getElementById('bulkTabPaste'),
+  bulkGeneratePane: document.getElementById('bulkGeneratePane'),
+  bulkPastePane: document.getElementById('bulkPastePane'),
+  bulkAddCount: document.getElementById('bulkAddCount'),
+  bulkAddPrefix: document.getElementById('bulkAddPrefix'),
+  bulkAddToken: document.getElementById('bulkAddToken'),
+  bulkAddTargetCat: document.getElementById('bulkAddTargetCat'),
+  bulkPasteText: document.getElementById('bulkPasteText'),
+  // Bulk Edit Modal
+  bulkEditModal: document.getElementById('bulkEditModal'),
+  bulkEditTitle: document.getElementById('bulkEditTitle'),
+  closeBulkEditBtn: document.getElementById('closeBulkEditBtn'),
+  cancelBulkEditBtn: document.getElementById('cancelBulkEditBtn'),
+  confirmBulkEditBtn: document.getElementById('confirmBulkEditBtn'),
+  bulkEditRenamePrefix: document.getElementById('bulkEditRenamePrefix'),
+  bulkEditCategory: document.getElementById('bulkEditCategory'),
+  bulkEditToken: document.getElementById('bulkEditToken'),
+  bulkEditLimitStatus: document.getElementById('bulkEditLimitStatus'),
+  bulkEditLimitText: document.getElementById('bulkEditLimitText'),
+  bulkEditUrl: document.getElementById('bulkEditUrl'),
+  // Single Token & Limit Modal
   tokenModal: document.getElementById('tokenModal'),
   tokenModalTitle: document.getElementById('tokenModalTitle'),
   tokenAccountNameInput: document.getElementById('tokenAccountNameInput'),
+  tokenCategorySelect: document.getElementById('tokenCategorySelect'),
   tokenValueInput: document.getElementById('tokenValueInput'),
   limitValueInput: document.getElementById('limitValueInput'),
   limitStatusSelect: document.getElementById('limitStatusSelect'),
   closeTokenModalBtn: document.getElementById('closeTokenModalBtn'),
   cancelTokenModalBtn: document.getElementById('cancelTokenModalBtn'),
   saveTokenModalBtn: document.getElementById('saveTokenModalBtn'),
+  // Settings Modal
   settingsModal: document.getElementById('settingsModal'),
   closeSettingsBtn: document.getElementById('closeSettingsBtn'),
   cancelSettingsBtn: document.getElementById('cancelSettingsBtn'),
@@ -121,12 +165,6 @@ const el = {
   setHomeIpBtn: document.getElementById('setHomeIpBtn'),
   clearHomeIpBtn: document.getElementById('clearHomeIpBtn'),
   autoSleepToggle: document.getElementById('autoSleepToggle'),
-  accountSettingsHeading: document.getElementById('accountSettingsHeading'),
-  accountSettingsList: document.getElementById('accountSettingsList'),
-  add1AccBtn: document.getElementById('add1AccBtn'),
-  add10AccBtn: document.getElementById('add10AccBtn'),
-  add25AccBtn: document.getElementById('add25AccBtn'),
-  add50AccBtn: document.getElementById('add50AccBtn'),
   clearAllSessionsBtn: document.getElementById('clearAllSessionsBtn'),
 };
 
@@ -143,15 +181,49 @@ function scheduleSaveConfig() {
   clearTimeout(saveConfigTimer);
   saveConfigTimer = setTimeout(() => {
     window.vicMuse.saveConfig(config);
-  }, 500);
+  }, 450);
 }
 
 function getAccountById(id) {
   return config.accounts.find((a) => a.id === id) || null;
 }
 
-function getAccountIndexById(id) {
-  return config.accounts.findIndex((a) => a.id === id);
+function getCategoryById(catId) {
+  return config.categories.find((c) => c.id === catId) || null;
+}
+
+function getAccountsInCategory(catId) {
+  if (catId === 'all') return config.accounts;
+  return config.accounts.filter((a) => a.categoryId === catId);
+}
+
+function getCategoryCount(catId) {
+  return config.accounts.filter((a) => a.categoryId === catId).length;
+}
+
+// Finds a category with < 10 accounts, or creates a new category automatically
+function findOrCreateCategoryWithSlot(preferredCatId) {
+  if (
+    preferredCatId &&
+    preferredCatId !== 'all' &&
+    getCategoryById(preferredCatId) &&
+    getCategoryCount(preferredCatId) < MAX_ACCOUNTS_PER_CATEGORY
+  ) {
+    return preferredCatId;
+  }
+
+  for (const cat of config.categories) {
+    if (getCategoryCount(cat.id) < MAX_ACCOUNTS_PER_CATEGORY) {
+      return cat.id;
+    }
+  }
+
+  const newCat = {
+    id: `cat-${config.nextCategoryId++}`,
+    name: `Kategori ${config.categories.length + 1}`,
+  };
+  config.categories.push(newCat);
+  return newCat.id;
 }
 
 function normalizeUrl(raw) {
@@ -194,20 +266,50 @@ function getBusyCount() {
   return count;
 }
 
+function getScopedAccounts() {
+  return getAccountsInCategory(config.activeCategoryId);
+}
+
+function getFilteredSidebarAccounts() {
+  const scoped = getScopedAccounts();
+  const q = sidebarSearch.trim().toLowerCase();
+
+  return scoped.filter((acc, idx) => {
+    const slot = slots.get(acc.id);
+    const loaded = Boolean(slot?.webview);
+    const busy = isAccountBusy(acc.id);
+
+    if (sidebarFilter === 'active' && !loaded) return false;
+    if (sidebarFilter === 'busy' && !busy) return false;
+    if (sidebarFilter === 'sleeping' && loaded) return false;
+    if (sidebarFilter === 'limit' && acc.limitStatus !== 'limit') return false;
+
+    if (q) {
+      const catName = getCategoryById(acc.categoryId)?.name || '';
+      const hay = `${idx + 1} ${acc.name} ${catName} ${acc.tokenText || ''} ${acc.limitText || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
 function getVisibleAccountIds() {
-  if (config.accounts.length === 0) return [];
+  const scoped = getScopedAccounts();
+  if (scoped.length === 0) {
+    if (config.accounts.length === 0) return [];
+    return [config.accounts[0].id];
+  }
   if (config.layoutMode === 'tabs') {
     if (!getAccountById(activeAccountId)) {
-      activeAccountId = config.accounts[0].id;
+      activeAccountId = scoped[0].id;
     }
     return [activeAccountId];
   }
   const pageSize = getGridPageSize();
-  const total = config.accounts.length;
-  const maxPage = Math.max(0, Math.ceil(total / pageSize) - 1);
+  const maxPage = Math.max(0, Math.ceil(scoped.length / pageSize) - 1);
   if (gridPage > maxPage) gridPage = maxPage;
   const startIdx = gridPage * pageSize;
-  return config.accounts.slice(startIdx, startIdx + pageSize).map((a) => a.id);
+  return scoped.slice(startIdx, startIdx + pageSize).map((a) => a.id);
 }
 
 function isVpnBlocked() {
@@ -227,11 +329,91 @@ function updateVpnGuardBanner() {
 function updatePoolHeader() {
   const activeCount = getActiveLoadedCount();
   const maxTabs = Number(config.maxActiveTabs || 0);
-  el.accountCountSub.textContent = `${config.accounts.length} Akun`;
+  el.accountCountSub.textContent = `${config.accounts.length} Akun · ${config.categories.length} Kat`;
   el.poolStatusLabel.textContent =
     maxTabs > 0 ? `Pool Aktif: ${activeCount} / ${maxTabs}` : `Pool Aktif: ${activeCount} (∞)`;
   el.poolLimitSelect.value = String(maxTabs);
   el.autoSleepCheckbox.checked = Boolean(config.autoSleepEnabled);
+}
+
+function renderCategorySelect() {
+  el.categorySelect.innerHTML = '';
+
+  const allOpt = document.createElement('option');
+  allOpt.value = 'all';
+  allOpt.textContent = `Semua Kategori (${config.accounts.length} Akun)`;
+  el.categorySelect.appendChild(allOpt);
+
+  config.categories.forEach((cat) => {
+    const count = getCategoryCount(cat.id);
+    const opt = document.createElement('option');
+    opt.value = cat.id;
+    opt.textContent = `${cat.name} (${count}/${MAX_ACCOUNTS_PER_CATEGORY})`;
+    el.categorySelect.appendChild(opt);
+  });
+
+  if (config.activeCategoryId !== 'all' && !getCategoryById(config.activeCategoryId)) {
+    config.activeCategoryId = config.categories[0]?.id || 'all';
+  }
+  el.categorySelect.value = config.activeCategoryId;
+
+  const isAll = config.activeCategoryId === 'all';
+  el.renameCategoryBtn.disabled = isAll;
+  el.deleteCategoryBtn.disabled = isAll || config.categories.length <= 1;
+
+  if (isAll) {
+    el.categoryMetaInfo.textContent = `Menampilkan semua ${config.accounts.length} akun (${config.categories.length} kategori · maks 10/kategori)`;
+  } else {
+    const curCat = getCategoryById(config.activeCategoryId);
+    const count = getCategoryCount(config.activeCategoryId);
+    const sisa = MAX_ACCOUNTS_PER_CATEGORY - count;
+    el.categoryMetaInfo.textContent =
+      sisa > 0
+        ? `${curCat?.name}: ${count}/10 akun (sisa ${sisa} slot)`
+        : `${curCat?.name}: 10/10 PENUH (tambah akun baru akan buat kategori baru)`;
+  }
+}
+
+function populateCategoryDropdown(selectEl, includeNoChange = false, selectedId = null) {
+  selectEl.innerHTML = '';
+  if (includeNoChange) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '-- Tidak Diubah --';
+    selectEl.appendChild(opt);
+  }
+  config.categories.forEach((cat) => {
+    const count = getCategoryCount(cat.id);
+    const opt = document.createElement('option');
+    opt.value = cat.id;
+    opt.textContent = `${cat.name} (${count}/${MAX_ACCOUNTS_PER_CATEGORY})`;
+    selectEl.appendChild(opt);
+  });
+  if (selectedId && getCategoryById(selectedId)) {
+    selectEl.value = selectedId;
+  }
+}
+
+function updateBulkBarUI() {
+  // Prune any deleted IDs from selection
+  const validIds = new Set(config.accounts.map((a) => a.id));
+  for (const id of [...selectedAccountIds]) {
+    if (!validIds.has(id)) selectedAccountIds.delete(id);
+  }
+
+  const filtered = getFilteredSidebarAccounts();
+  const selectedInView = filtered.filter((a) => selectedAccountIds.has(a.id)).length;
+  el.selectAllCheckbox.checked = filtered.length > 0 && selectedInView === filtered.length;
+  el.selectAllCheckbox.indeterminate = selectedInView > 0 && selectedInView < filtered.length;
+
+  const totalSelected = selectedAccountIds.size;
+  if (totalSelected > 0) {
+    el.selectedCountLabel.textContent = `${totalSelected} dipilih`;
+    el.bulkActionBtns.classList.remove('hidden');
+  } else {
+    el.selectedCountLabel.textContent = 'Pilih Semua';
+    el.bulkActionBtns.classList.add('hidden');
+  }
 }
 
 function updateSlotBadgesUI(accountId) {
@@ -280,7 +462,6 @@ function sleepSlotWebview(accountId, silent = false) {
   updatePoolHeader();
   updatePerfSummaryCounts();
   renderSidebarList();
-  renderTabs();
   if (!silent) {
     const acc = getAccountById(accountId);
     showToast(`${acc?.name || 'Akun'} ditidurkan (RAM bebas, login tetap tersimpan).`);
@@ -288,7 +469,6 @@ function sleepSlotWebview(accountId, silent = false) {
   return true;
 }
 
-// Smart Active Pool: auto-sleep oldest IDLE tab if exceeding maxActiveTabs
 function enforceActivePoolLimit(incomingAccountId) {
   const maxTabs = Number(config.maxActiveTabs || 0);
   if (!config.autoSleepEnabled || maxTabs <= 0) return;
@@ -297,19 +477,17 @@ function enforceActivePoolLimit(incomingAccountId) {
   visibleSet.add(incomingAccountId);
 
   while (getActiveLoadedCount() >= maxTabs) {
-    // Pick least-recently-used loaded slot that is NOT visible and NOT busy
     let candidate = null;
     slots.forEach((slot, id) => {
       if (!slot.webview) return;
       if (visibleSet.has(id)) return;
-      if (isAccountBusy(id)) return; // NEVER auto-sleep a running process!
+      if (isAccountBusy(id)) return;
       if (!candidate || slot.lastUsedAt < candidate.lastUsedAt) {
         candidate = slot;
       }
     });
 
     if (!candidate) {
-      // All other active slots are currently busy or visible — do not kill running processes
       const busyCount = getBusyCount();
       if (busyCount > 0) {
         showToast(
@@ -355,7 +533,6 @@ function loadSlotWebview(accountId, forceReload = false) {
     wv.addEventListener('did-start-loading', () => {
       slot.state = 'loading';
       updateSlotBadgesUI(accountId);
-      renderTabs();
     });
 
     wv.addEventListener('did-stop-loading', () => {
@@ -366,7 +543,6 @@ function loadSlotWebview(accountId, forceReload = false) {
         // ignore
       }
       updateSlotBadgesUI(accountId);
-      renderTabs();
       renderSidebarList();
       setTimeout(() => scanWebviewStatus(accountId), 1500);
     });
@@ -387,27 +563,23 @@ function loadSlotWebview(accountId, forceReload = false) {
     updatePoolHeader();
     updatePerfSummaryCounts();
     renderSidebarList();
-    renderTabs();
   } else if (forceReload) {
     slot.webview.reload();
   }
 }
 
-// Lightweight DOM scanner on loaded webviews: detects running processes + Token & Limit text
 const WEBVIEW_SCAN_SCRIPT = `
 (() => {
   try {
     const bodyText = (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 12000);
     const lower = bodyText.toLowerCase();
 
-    // 1. Detect active process (progressbars, busy attributes, generating/uploading/rendering states)
     const hasProgressEl = Boolean(
       document.querySelector('progress, [role="progressbar"], [aria-busy="true"], .animate-spin, [class*="spinner"], [class*="progress"]')
     );
     const busyKeywords = /\\b(generating|processing|uploading|rendering|transcribing|encoding|in progress|stop generating|cancel generation)\\b/i;
     const isBusy = hasProgressEl || busyKeywords.test(bodyText);
 
-    // 2. Detect Token / Credit numbers (e.g. "1.2B tokens", "500M / 1B", "Credits: 12,500")
     let tokenText = '';
     const tokenPatterns = [
       /(\\d+(?:[.,]\\d+)?\\s*[BMK]?\\s*(?:\\/\\s*\\d+(?:[.,]\\d+)?\\s*[BMK]?)?\\s*tokens?)/i,
@@ -423,7 +595,6 @@ const WEBVIEW_SCAN_SCRIPT = `
       }
     }
 
-    // 3. Detect Limit / Quota status
     let limitStatus = '';
     let limitText = '';
     if (/\\b(limit reached|quota exceeded|out of tokens|insufficient tokens|no tokens left|upgrade to continue|rate limit)\\b/i.test(lower)) {
@@ -472,11 +643,10 @@ async function scanWebviewStatus(accountId) {
     if (changed) {
       updateSlotBadgesUI(accountId);
       renderSidebarList();
-      renderTabs();
       updatePerfSummaryCounts();
     }
   } catch {
-    // Webview might still be loading or navigated away
+    // ignore transient webview errors
   }
 }
 
@@ -511,7 +681,7 @@ function createSlotElement(account, displayIndex) {
 
   const tokenBtn = document.createElement('button');
   tokenBtn.className = 'slot-token-btn';
-  tokenBtn.title = 'Klik untuk edit/catat jumlah Token & Limit akun ini';
+  tokenBtn.title = 'Klik untuk edit info akun, kategori, Token & Limit';
   tokenBtn.addEventListener('click', () => openTokenModal(account.id));
 
   const backBtn = document.createElement('button');
@@ -578,7 +748,7 @@ function createSlotElement(account, displayIndex) {
 
   const maxBtn = document.createElement('button');
   maxBtn.className = 'slot-btn';
-  maxBtn.title = 'Fokus penuh (Mode Tab)';
+  maxBtn.title = 'Fokus penuh';
   maxBtn.textContent = '⤢';
   maxBtn.addEventListener('click', () => {
     activeAccountId = account.id;
@@ -703,21 +873,97 @@ function syncSlotsWithAccounts() {
   });
 
   updatePoolHeader();
+  renderCategorySelect();
 }
 
-async function addAccounts(count = 1, focusNew = true) {
+// --- Category CRUD ---
+async function handleAddCategory() {
+  const defaultName = `Kategori ${config.categories.length + 1}`;
+  const name = window.prompt('Nama kategori baru (maksimal 10 akun per kategori):', defaultName);
+  if (!name || !name.trim()) return;
+
+  const newCat = {
+    id: `cat-${config.nextCategoryId++}`,
+    name: name.trim(),
+  };
+  config.categories.push(newCat);
+  config.activeCategoryId = newCat.id;
+  await window.vicMuse.saveConfig(config);
+  renderCategorySelect();
+  renderLayout();
+  showToast(`Kategori "${newCat.name}" ditambahkan.`);
+}
+
+async function handleRenameCategory() {
+  if (config.activeCategoryId === 'all') return;
+  const cat = getCategoryById(config.activeCategoryId);
+  if (!cat) return;
+  const nextName = window.prompt('Ganti nama kategori:', cat.name);
+  if (!nextName || !nextName.trim()) return;
+
+  cat.name = nextName.trim();
+  await window.vicMuse.saveConfig(config);
+  renderCategorySelect();
+  renderSidebarList();
+  showToast(`Kategori diubah menjadi "${cat.name}".`);
+}
+
+async function handleDeleteCategory() {
+  if (config.activeCategoryId === 'all' || config.categories.length <= 1) return;
+  const cat = getCategoryById(config.activeCategoryId);
+  if (!cat) return;
+
+  const accsInCat = getAccountsInCategory(cat.id);
+  if (accsInCat.length > 0 && accsInCat.length === config.accounts.length) {
+    showToast('Tidak bisa menghapus satu-satunya kategori yang berisi semua akun.');
+    return;
+  }
+
+  const msg =
+    accsInCat.length > 0
+      ? `Hapus kategori "${cat.name}" beserta ${accsInCat.length} akun di dalamnya?`
+      : `Hapus kategori kosong "${cat.name}"?`;
+  if (!window.confirm(msg)) return;
+
+  for (const acc of accsInCat) {
+    await window.vicMuse.clearSession(acc.id);
+    selectedAccountIds.delete(acc.id);
+  }
+
+  config.accounts = config.accounts.filter((a) => a.categoryId !== cat.id);
+  config.categories = config.categories.filter((c) => c.id !== cat.id);
+  config.activeCategoryId = config.categories[0]?.id || 'all';
+
+  if (!getAccountById(activeAccountId) && config.accounts.length > 0) {
+    activeAccountId = config.accounts[0].id;
+  }
+
+  await window.vicMuse.saveConfig(config);
+  syncSlotsWithAccounts();
+  renderLayout();
+  showToast(`Kategori "${cat.name}" dihapus.`);
+}
+
+// --- Add Single & Bulk Accounts (Auto-split Max 10 per Category) ---
+async function addAccountsBulkItems(items, preferredCatId, focusLast = true) {
   let lastAdded = null;
-  for (let i = 0; i < count; i++) {
+  const touchedCats = new Set();
+
+  for (const item of items) {
     const id = config.nextAccountId++;
     const idx = config.accounts.length;
+    const catId = findOrCreateCategoryWithSlot(preferredCatId);
+    touchedCats.add(catId);
+
     const acc = {
       id,
-      name: `Akun ${idx + 1}`,
+      name: (item.name || '').trim() || `Akun ${idx + 1}`,
       color: ACCOUNT_COLORS[idx % ACCOUNT_COLORS.length],
-      customUrl: '',
-      tokenText: '',
-      limitText: '',
-      limitStatus: 'unknown',
+      categoryId: catId,
+      customUrl: (item.customUrl || '').trim(),
+      tokenText: (item.tokenText || '').trim(),
+      limitText: (item.limitText || '').trim(),
+      limitStatus: item.limitStatus || 'unknown',
       manualBusy: false,
       lastActiveAt: null,
     };
@@ -729,53 +975,208 @@ async function addAccounts(count = 1, focusNew = true) {
   await window.vicMuse.saveConfig(config);
   syncSlotsWithAccounts();
 
-  if (focusNew && lastAdded) {
-    activeAccountId = lastAdded.id;
-    if (config.layoutMode === 'grid') {
-      const idx = getAccountIndexById(lastAdded.id);
-      gridPage = Math.floor(idx / getGridPageSize());
+  if (focusLast && lastAdded) {
+    if (config.activeCategoryId !== 'all') {
+      config.activeCategoryId = lastAdded.categoryId;
     }
+    activeAccountId = lastAdded.id;
   }
 
   renderLayout();
   updatePerfSummaryCounts();
-  showToast(`+${count} akun berhasil ditambahkan (Total: ${config.accounts.length} akun).`);
+  showToast(
+    `+${items.length} akun ditambahkan ke ${touchedCats.size} kategori (Total: ${config.accounts.length} akun).`,
+    3500
+  );
 }
 
-async function removeAccount(accountId) {
-  if (config.accounts.length <= 1) {
-    showToast('Minimal harus ada 1 akun.');
-    return false;
+// --- Bulk Add Modal ---
+function setBulkAddMode(mode) {
+  bulkAddMode = mode;
+  el.bulkTabGenerate.classList.toggle('active', mode === 'generate');
+  el.bulkTabPaste.classList.toggle('active', mode === 'paste');
+  el.bulkGeneratePane.classList.toggle('hidden', mode !== 'generate');
+  el.bulkPastePane.classList.toggle('hidden', mode !== 'paste');
+}
+
+function openBulkAddModal() {
+  populateCategoryDropdown(
+    el.bulkAddTargetCat,
+    false,
+    config.activeCategoryId === 'all' ? config.categories[0]?.id : config.activeCategoryId
+  );
+  setBulkAddMode('generate');
+  el.bulkAddModal.classList.remove('hidden');
+}
+
+function closeBulkAddModal() {
+  el.bulkAddModal.classList.add('hidden');
+}
+
+async function handleConfirmBulkAdd() {
+  const targetCatId = el.bulkAddTargetCat.value;
+
+  if (bulkAddMode === 'generate') {
+    const count = Math.max(1, Math.min(200, parseInt(el.bulkAddCount.value, 10) || 1));
+    const prefix = (el.bulkAddPrefix.value || 'Akun').trim();
+    const tokenText = (el.bulkAddToken.value || '').trim();
+    const startNum = config.accounts.length + 1;
+
+    const items = Array.from({ length: count }, (_, i) => ({
+      name: `${prefix} ${startNum + i}`,
+      tokenText,
+    }));
+    closeBulkAddModal();
+    await addAccountsBulkItems(items, targetCatId, count === 1);
+  } else {
+    const lines = (el.bulkPasteText.value || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) {
+      showToast('Masukkan minimal 1 baris nama akun.');
+      return;
+    }
+    const items = lines.map((line) => {
+      const parts = line.split('|').map((p) => p.trim());
+      return {
+        name: parts[0] || '',
+        tokenText: parts[1] || '',
+        customUrl: parts[2] || '',
+      };
+    });
+    el.bulkPasteText.value = '';
+    closeBulkAddModal();
+    await addAccountsBulkItems(items, targetCatId, false);
   }
-  const acc = getAccountById(accountId);
-  if (!acc) return false;
+}
 
-  const ok = window.confirm(`Hapus ${acc.name} beserta sesi loginnya?`);
-  if (!ok) return false;
+// --- Bulk Edit Modal ---
+function openBulkEditModal() {
+  if (selectedAccountIds.size === 0) return;
+  el.bulkEditTitle.textContent = `Bulk Edit (${selectedAccountIds.size} Akun Terpilih)`;
+  el.bulkEditRenamePrefix.value = '';
+  el.bulkEditToken.value = '';
+  el.bulkEditLimitStatus.value = '';
+  el.bulkEditLimitText.value = '';
+  el.bulkEditUrl.value = '';
+  populateCategoryDropdown(el.bulkEditCategory, true);
+  el.bulkEditModal.classList.remove('hidden');
+}
 
-  await window.vicMuse.clearSession(accountId);
-  config.accounts = config.accounts.filter((a) => a.id !== accountId);
+function closeBulkEditModal() {
+  el.bulkEditModal.classList.add('hidden');
+}
+
+async function handleConfirmBulkEdit() {
+  const ids = [...selectedAccountIds];
+  if (ids.length === 0) return;
+
+  const renamePrefix = el.bulkEditRenamePrefix.value.trim();
+  const targetCatId = el.bulkEditCategory.value;
+  const tokenVal = el.bulkEditToken.value.trim();
+  const limitStatusVal = el.bulkEditLimitStatus.value;
+  const limitTextVal = el.bulkEditLimitText.value.trim();
+  const urlVal = el.bulkEditUrl.value.trim();
+
+  let movedOverflows = 0;
+
+  ids.forEach((id, idx) => {
+    const acc = getAccountById(id);
+    if (!acc) return;
+
+    if (renamePrefix) {
+      acc.name = `${renamePrefix} ${idx + 1}`;
+    }
+    if (tokenVal) {
+      acc.tokenText = tokenVal;
+    }
+    if (limitStatusVal) {
+      acc.limitStatus = limitStatusVal;
+    }
+    if (limitTextVal) {
+      acc.limitText = limitTextVal;
+    }
+    if (urlVal) {
+      acc.customUrl = urlVal.toUpperCase() === 'DEFAULT' ? '' : normalizeUrl(urlVal);
+    }
+    if (targetCatId && acc.categoryId !== targetCatId) {
+      if (getCategoryCount(targetCatId) < MAX_ACCOUNTS_PER_CATEGORY) {
+        acc.categoryId = targetCatId;
+      } else {
+        acc.categoryId = findOrCreateCategoryWithSlot(targetCatId);
+        movedOverflows++;
+      }
+    }
+  });
+
   await window.vicMuse.saveConfig(config);
+  closeBulkEditModal();
+  syncSlotsWithAccounts();
+  renderLayout();
 
-  if (activeAccountId === accountId) {
+  const extra =
+    movedOverflows > 0
+      ? ` (${movedOverflows} akun otomatis masuk kategori baru karena batas 10/kategori)`
+      : '';
+  showToast(`${ids.length} akun berhasil di-update massal${extra}.`, 3500);
+}
+
+// --- Bulk Delete & Bulk Sleep ---
+async function handleBulkDelete() {
+  const ids = [...selectedAccountIds];
+  if (ids.length === 0) return;
+
+  if (ids.length >= config.accounts.length) {
+    showToast('Minimal harus menyisakan 1 akun di aplikasi.');
+    return;
+  }
+
+  const ok = window.confirm(
+    `Yakin ingin menghapus ${ids.length} akun terpilih beserta sesi loginnya?`
+  );
+  if (!ok) return;
+
+  for (const id of ids) {
+    await window.vicMuse.clearSession(id);
+    selectedAccountIds.delete(id);
+  }
+
+  const delSet = new Set(ids);
+  config.accounts = config.accounts.filter((a) => !delSet.has(a.id));
+
+  if (!getAccountById(activeAccountId) && config.accounts.length > 0) {
     activeAccountId = config.accounts[0].id;
   }
 
+  await window.vicMuse.saveConfig(config);
   syncSlotsWithAccounts();
   renderLayout();
   updatePerfSummaryCounts();
-  showToast(`${acc.name} dihapus.`);
-  return true;
+  showToast(`${ids.length} akun berhasil dihapus massal.`);
 }
 
-// --- 100+ Account Sidebar List ---
+function handleBulkSleep() {
+  const ids = [...selectedAccountIds];
+  let slept = 0;
+  for (const id of ids) {
+    if (sleepSlotWebview(id, true)) slept++;
+  }
+  updatePerfSummaryCounts();
+  refreshPerformance();
+  showToast(slept > 0 ? `${slept} akun terpilih ditidurkan (RAM bebas).` : 'Akun terpilih sudah dalam keadaan tidur.');
+}
+
+// --- Sidebar Account List (Scoped by Active Category) ---
 function renderSidebarList() {
+  const scoped = getScopedAccounts();
+
   let cActive = 0;
   let cBusy = 0;
   let cSleeping = 0;
   let cLimit = 0;
 
-  config.accounts.forEach((acc) => {
+  scoped.forEach((acc) => {
     const slot = slots.get(acc.id);
     const loaded = Boolean(slot?.webview);
     const busy = isAccountBusy(acc.id);
@@ -785,41 +1186,39 @@ function renderSidebarList() {
     if (acc.limitStatus === 'limit') cLimit++;
   });
 
-  el.cntAll.textContent = String(config.accounts.length);
+  el.cntAll.textContent = String(scoped.length);
   el.cntActive.textContent = String(cActive);
   el.cntBusy.textContent = String(cBusy);
   el.cntSleeping.textContent = String(cSleeping);
   el.cntLimit.textContent = String(cLimit);
 
-  const q = sidebarSearch.trim().toLowerCase();
+  const filtered = getFilteredSidebarAccounts();
   const visibleIds = new Set(getVisibleAccountIds());
+  const showCatTag = config.activeCategoryId === 'all';
 
   el.accountList.innerHTML = '';
   const frag = document.createDocumentFragment();
 
-  config.accounts.forEach((acc, idx) => {
+  filtered.forEach((acc) => {
+    const globalIdx = config.accounts.findIndex((a) => a.id === acc.id) + 1;
     const slot = slots.get(acc.id);
     const loaded = Boolean(slot?.webview);
     const busy = isAccountBusy(acc.id);
-
-    if (sidebarFilter === 'active' && !loaded) return;
-    if (sidebarFilter === 'busy' && !busy) return;
-    if (sidebarFilter === 'sleeping' && loaded) return;
-    if (sidebarFilter === 'limit' && acc.limitStatus !== 'limit') return;
-
-    if (q) {
-      const hay = `${idx + 1} ${acc.name} ${acc.tokenText || ''} ${acc.limitText || ''}`.toLowerCase();
-      if (!hay.includes(q)) return;
-    }
+    const checked = selectedAccountIds.has(acc.id);
 
     const card = document.createElement('div');
     card.className = 'acc-card';
     if (visibleIds.has(acc.id)) card.classList.add('is-current');
+    if (checked) card.classList.add('is-selected');
     if (busy) card.classList.add('is-busy');
     if (acc.limitStatus === 'limit') card.classList.add('is-limit');
 
     const statusClass = !loaded ? 'sleeping' : busy ? 'busy' : 'active';
     const statusLabel = !loaded ? '💤 Tidur' : busy ? '⚡ PROSES' : '🟢 Aktif';
+
+    const catTag = showCatTag
+      ? `<span class="meta-pill">${getCategoryById(acc.categoryId)?.name || 'Kat'}</span>`
+      : '';
 
     const tokenBadge = acc.tokenText
       ? `<span class="meta-pill" title="Token: ${acc.tokenText}">🪙 ${acc.tokenText}</span>`
@@ -838,27 +1237,38 @@ function renderSidebarList() {
 
     card.innerHTML = `
       <div class="acc-card-top">
-        <span class="tab-badge" style="background:${acc.color}">${idx + 1}</span>
+        <input type="checkbox" class="acc-select-cb" ${checked ? 'checked' : ''} title="Pilih untuk Bulk Edit/Hapus" />
+        <span class="tab-badge" style="background:${acc.color}">${globalIdx}</span>
         <span class="acc-card-name">${acc.name}</span>
         <span class="acc-status-pill ${statusClass}">${statusLabel}</span>
       </div>
       <div class="acc-card-bottom">
         <div class="acc-meta-badges">
-          ${tokenBadge}${limitBadge || (!tokenBadge ? '<span class="meta-pill">Belum ada info token</span>' : '')}
+          ${catTag}${tokenBadge}${limitBadge || (!tokenBadge && !catTag ? '<span class="meta-pill">Belum ada info token</span>' : '')}
         </div>
         <div class="acc-card-actions">
           <button class="mini-btn btn-toggle-power" title="${loaded ? 'Tidurkan akun ini (hemat RAM)' : 'Buka akun ini'}">${loaded ? '💤' : '▶'}</button>
           <button class="mini-btn btn-toggle-busy ${acc.manualBusy ? 'busy-on' : ''}" title="Tandai sedang ada proses berjalan">⚡</button>
-          <button class="mini-btn btn-edit-token" title="Edit Token & Limit">✎</button>
+          <button class="mini-btn btn-edit-token" title="Edit Akun, Kategori, Token & Limit">✎</button>
         </div>
       </div>
     `;
 
+    const cb = card.querySelector('.acc-select-cb');
+    cb.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (cb.checked) selectedAccountIds.add(acc.id);
+      else selectedAccountIds.delete(acc.id);
+      card.classList.toggle('is-selected', cb.checked);
+      updateBulkBarUI();
+    });
+
     card.addEventListener('click', (e) => {
-      if (e.target.closest('.mini-btn')) return;
+      if (e.target.closest('.mini-btn') || e.target.closest('.acc-select-cb')) return;
       activeAccountId = acc.id;
       if (config.layoutMode === 'grid') {
-        gridPage = Math.floor(idx / getGridPageSize());
+        const idxInScope = scoped.findIndex((a) => a.id === acc.id);
+        if (idxInScope >= 0) gridPage = Math.floor(idxInScope / getGridPageSize());
       }
       renderLayout();
     });
@@ -870,7 +1280,8 @@ function renderSidebarList() {
       } else {
         activeAccountId = acc.id;
         if (config.layoutMode === 'grid') {
-          gridPage = Math.floor(idx / getGridPageSize());
+          const idxInScope = scoped.findIndex((a) => a.id === acc.id);
+          if (idxInScope >= 0) gridPage = Math.floor(idxInScope / getGridPageSize());
         }
         renderLayout();
         loadSlotWebview(acc.id);
@@ -891,65 +1302,13 @@ function renderSidebarList() {
   });
 
   el.accountList.appendChild(frag);
-}
-
-// Top Tab Strip: shows currently active/loaded tabs + visible tabs (stays clean even with 100+ accounts!)
-function renderTabs() {
-  el.tabStrip.innerHTML = '';
-  const visibleIds = new Set(getVisibleAccountIds());
-
-  // If > 20 accounts, prioritize showing active/loaded/busy/visible tabs in the top bar (all 100+ are in sidebar!)
-  const showAllInStrip = config.accounts.length <= 20;
-
-  config.accounts.forEach((account, idx) => {
-    const slot = slots.get(account.id);
-    const loaded = Boolean(slot?.webview);
-    const busy = isAccountBusy(account.id);
-    const isVisible = visibleIds.has(account.id);
-
-    if (!showAllInStrip && !loaded && !busy && !isVisible) return;
-
-    const btn = document.createElement('button');
-    btn.className = 'account-tab';
-    btn.dataset.id = String(account.id);
-
-    if (config.layoutMode === 'tabs' && account.id === activeAccountId) {
-      btn.classList.add('active');
-    } else if (config.layoutMode === 'grid' && isVisible) {
-      btn.classList.add('in-grid');
-    }
-
-    const stateClass = busy ? 'loading' : loaded ? 'loaded' : '';
-    const prefix = busy ? '⚡ ' : '';
-    btn.innerHTML = `
-      <span class="tab-badge" style="background:${account.color}">${idx + 1}</span>
-      <span class="tab-name">${prefix}${account.name}</span>
-      <span class="tab-state-dot ${stateClass}"></span>
-    `;
-
-    btn.addEventListener('click', () => {
-      activeAccountId = account.id;
-      if (config.layoutMode === 'grid') {
-        gridPage = Math.floor(idx / getGridPageSize());
-      }
-      renderLayout();
-    });
-
-    el.tabStrip.appendChild(btn);
-  });
-
-  const addBtn = document.createElement('button');
-  addBtn.className = 'add-account-tab';
-  addBtn.title = 'Tambah slot akun Muse AI baru';
-  addBtn.textContent = '+ Tambah Akun';
-  addBtn.addEventListener('click', () => addAccounts(1, true));
-  el.tabStrip.appendChild(addBtn);
+  updateBulkBarUI();
 }
 
 function renderLayout() {
   el.accountSidebar.classList.toggle('collapsed', !config.sidebarOpen);
 
-  document.querySelectorAll('.btn-seg').forEach((b) => {
+  document.querySelectorAll('.btn-seg[data-mode]').forEach((b) => {
     const mode = b.dataset.mode;
     const preset = b.dataset.preset;
     const isActive =
@@ -958,7 +1317,7 @@ function renderLayout() {
   });
 
   el.workspace.className = 'workspace';
-  const total = config.accounts.length;
+  const scoped = getScopedAccounts();
 
   if (config.layoutMode === 'tabs') {
     el.workspace.classList.add('mode-tabs');
@@ -966,11 +1325,11 @@ function renderLayout() {
   } else {
     el.workspace.classList.add(`mode-grid-${config.gridPreset}`);
     const pageSize = getGridPageSize();
-    if (total > pageSize) {
+    if (scoped.length > pageSize) {
       el.gridPager.classList.remove('hidden');
       const start = gridPage * pageSize + 1;
-      const end = Math.min(total, start + pageSize - 1);
-      el.gridPageLabel.textContent = `${start}–${end} / ${total}`;
+      const end = Math.min(scoped.length, start + pageSize - 1);
+      el.gridPageLabel.textContent = `${start}–${end} / ${scoped.length}`;
     } else {
       el.gridPager.classList.add('hidden');
     }
@@ -986,8 +1345,8 @@ function renderLayout() {
   });
 
   updatePoolHeader();
+  renderCategorySelect();
   renderSidebarList();
-  renderTabs();
 }
 
 // --- Real-Time Device Performance Monitor ---
@@ -1177,13 +1536,14 @@ async function checkAppUpdate(manual = false) {
   }
 }
 
-// --- Quick Token & Limit Modal ---
+// --- Quick Single Edit Modal ---
 function openTokenModal(accountId) {
   const acc = getAccountById(accountId);
   if (!acc) return;
   editingTokenAccountId = accountId;
-  el.tokenModalTitle.textContent = `Token & Limit — ${acc.name}`;
+  el.tokenModalTitle.textContent = `Edit Akun — ${acc.name}`;
   el.tokenAccountNameInput.value = acc.name || '';
+  populateCategoryDropdown(el.tokenCategorySelect, false, acc.categoryId);
   el.tokenValueInput.value = acc.tokenText || '';
   el.limitValueInput.value = acc.limitText || '';
   el.limitStatusSelect.value = acc.limitStatus || 'unknown';
@@ -1203,50 +1563,31 @@ async function saveTokenModal() {
   acc.limitText = el.limitValueInput.value.trim();
   acc.limitStatus = el.limitStatusSelect.value;
 
+  const chosenCat = el.tokenCategorySelect.value;
+  if (chosenCat && chosenCat !== acc.categoryId) {
+    if (getCategoryCount(chosenCat) >= MAX_ACCOUNTS_PER_CATEGORY) {
+      showToast('Kategori tujuan sudah penuh (10/10 akun). Pilih kategori lain atau buat kategori baru.', 3500);
+      return;
+    }
+    acc.categoryId = chosenCat;
+  }
+
   await window.vicMuse.saveConfig(config);
   syncSlotsWithAccounts();
-  renderSidebarList();
-  renderTabs();
+  renderLayout();
   closeTokenModal();
-  showToast(`Info token & limit ${acc.name} disimpan.`);
+  showToast(`Info ${acc.name} disimpan.`);
 }
 
 // --- Settings Modal ---
-function renderAccountSettingsList() {
-  el.accountSettingsHeading.textContent = `Daftar Akun (${config.accounts.length} Akun)`;
-  el.accountSettingsList.innerHTML = '';
-
-  const frag = document.createDocumentFragment();
-  config.accounts.forEach((acc, idx) => {
-    const row = document.createElement('div');
-    row.className = 'account-setting-row';
-    row.innerHTML = `
-      <span class="tab-badge" style="background:${acc.color}">${idx + 1}</span>
-      <input type="text" class="text-input acc-name-input" data-id="${acc.id}" value="${acc.name}" placeholder="Nama Akun ${idx + 1}" />
-      <input type="url" class="text-input acc-url-input" data-id="${acc.id}" value="${acc.customUrl || ''}" placeholder="URL khusus (kosongkan = ikuti default)" />
-      <button class="slot-btn danger acc-delete-btn" data-id="${acc.id}" title="Hapus akun ini">✕</button>
-    `;
-
-    row.querySelector('.acc-delete-btn').addEventListener('click', async () => {
-      const removed = await removeAccount(acc.id);
-      if (removed) renderAccountSettingsList();
-    });
-
-    frag.appendChild(row);
-  });
-  el.accountSettingsList.appendChild(frag);
-}
-
 function openSettingsModal() {
   el.targetUrlInput.value = config.targetUrl || 'https://muse.ai';
-  el.appVersionDisplay.textContent = `v${appInfo.version || '1.1.0'} • Sumber update: GitHub Releases (agvic4evergmail/vic-muse)`;
+  el.appVersionDisplay.textContent = `v${appInfo.version || '1.2.0'} • Sumber update: GitHub Releases (agvic4evergmail/vic-muse)`;
   el.vpnGuardToggle.checked = Boolean(config.vpnGuard);
   el.autoSleepToggle.checked = Boolean(config.autoSleepEnabled);
   el.homeIpDisplay.textContent = config.homeIp
     ? `IP Asli tersimpan: ${config.homeIp}`
     : 'Belum disetel (setel saat HMA VPN mati agar deteksi 100% akurat)';
-
-  renderAccountSettingsList();
   el.settingsModal.classList.remove('hidden');
 }
 
@@ -1259,18 +1600,7 @@ async function saveSettingsFromModal() {
   config.vpnGuard = el.vpnGuardToggle.checked;
   config.autoSleepEnabled = el.autoSleepToggle.checked;
 
-  document.querySelectorAll('.acc-name-input').forEach((input) => {
-    const acc = getAccountById(Number(input.dataset.id));
-    if (acc) acc.name = input.value.trim() || `Akun ${acc.id}`;
-  });
-
-  document.querySelectorAll('.acc-url-input').forEach((input) => {
-    const acc = getAccountById(Number(input.dataset.id));
-    if (acc) acc.customUrl = input.value.trim();
-  });
-
   await window.vicMuse.saveConfig(config);
-  syncSlotsWithAccounts();
   closeSettingsModal();
   updateVpnGuardBanner();
   renderLayout();
@@ -1306,6 +1636,23 @@ function bindEvents() {
     );
   });
 
+  // Category controls
+  el.categorySelect.addEventListener('change', () => {
+    config.activeCategoryId = el.categorySelect.value;
+    gridPage = 0;
+    const scoped = getScopedAccounts();
+    if (scoped.length > 0 && !scoped.some((a) => a.id === activeAccountId)) {
+      activeAccountId = scoped[0].id;
+    }
+    scheduleSaveConfig();
+    renderLayout();
+  });
+
+  el.addCategoryBtn.addEventListener('click', handleAddCategory);
+  el.renameCategoryBtn.addEventListener('click', handleRenameCategory);
+  el.deleteCategoryBtn.addEventListener('click', handleDeleteCategory);
+
+  // Search & Filter
   el.accountSearchInput.addEventListener('input', () => {
     sidebarSearch = el.accountSearchInput.value;
     renderSidebarList();
@@ -1320,12 +1667,41 @@ function bindEvents() {
     });
   });
 
-  el.sidebarAdd1Btn.addEventListener('click', () => addAccounts(1, true));
-  el.sidebarAdd10Btn.addEventListener('click', () => addAccounts(10, false));
-  el.sidebarAdd25Btn.addEventListener('click', () => addAccounts(25, false));
+  // Bulk selection & actions
+  el.selectAllCheckbox.addEventListener('change', () => {
+    const filtered = getFilteredSidebarAccounts();
+    if (el.selectAllCheckbox.checked) {
+      filtered.forEach((a) => selectedAccountIds.add(a.id));
+    } else {
+      filtered.forEach((a) => selectedAccountIds.delete(a.id));
+    }
+    renderSidebarList();
+  });
+
+  el.bulkEditBtn.addEventListener('click', openBulkEditModal);
+  el.bulkSleepBtn.addEventListener('click', handleBulkSleep);
+  el.bulkDeleteBtn.addEventListener('click', handleBulkDelete);
+
+  el.sidebarAdd1Btn.addEventListener('click', () => {
+    const pref = config.activeCategoryId === 'all' ? config.categories[0]?.id : config.activeCategoryId;
+    addAccountsBulkItems([{}], pref, true);
+  });
+  el.openBulkAddBtn.addEventListener('click', openBulkAddModal);
+
+  // Bulk Add Modal events
+  el.bulkTabGenerate.addEventListener('click', () => setBulkAddMode('generate'));
+  el.bulkTabPaste.addEventListener('click', () => setBulkAddMode('paste'));
+  el.closeBulkAddBtn.addEventListener('click', closeBulkAddModal);
+  el.cancelBulkAddBtn.addEventListener('click', closeBulkAddModal);
+  el.confirmBulkAddBtn.addEventListener('click', handleConfirmBulkAdd);
+
+  // Bulk Edit Modal events
+  el.closeBulkEditBtn.addEventListener('click', closeBulkEditModal);
+  el.cancelBulkEditBtn.addEventListener('click', closeBulkEditModal);
+  el.confirmBulkEditBtn.addEventListener('click', handleConfirmBulkEdit);
 
   // Layout switcher
-  document.querySelectorAll('.btn-seg').forEach((btn) => {
+  document.querySelectorAll('.btn-seg[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       config.layoutMode = btn.dataset.mode;
       if (btn.dataset.preset) {
@@ -1345,7 +1721,7 @@ function bindEvents() {
   });
 
   el.nextPageBtn.addEventListener('click', () => {
-    const maxPage = Math.ceil(config.accounts.length / getGridPageSize()) - 1;
+    const maxPage = Math.ceil(getScopedAccounts().length / getGridPageSize()) - 1;
     if (gridPage < maxPage) {
       gridPage++;
       renderLayout();
@@ -1366,7 +1742,7 @@ function bindEvents() {
 
   el.sleepInactiveBtn.addEventListener('click', sleepIdleTabs);
   el.sleepAllIdleBtn.addEventListener('click', sleepIdleTabs);
-  el.addAccountFromPerfBtn.addEventListener('click', () => addAccounts(1, true));
+  el.addAccountFromPerfBtn.addEventListener('click', openBulkAddModal);
 
   // Auto-Update buttons
   window.vicMuse.onUpdateStatus(handleUpdateStatusEvent);
@@ -1427,23 +1803,6 @@ function bindEvents() {
   el.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
   el.saveSettingsBtn.addEventListener('click', saveSettingsFromModal);
 
-  el.add1AccBtn.addEventListener('click', async () => {
-    await addAccounts(1, false);
-    renderAccountSettingsList();
-  });
-  el.add10AccBtn.addEventListener('click', async () => {
-    await addAccounts(10, false);
-    renderAccountSettingsList();
-  });
-  el.add25AccBtn.addEventListener('click', async () => {
-    await addAccounts(25, false);
-    renderAccountSettingsList();
-  });
-  el.add50AccBtn.addEventListener('click', async () => {
-    await addAccounts(50, false);
-    renderAccountSettingsList();
-  });
-
   el.setHomeIpBtn.addEventListener('click', async () => {
     if (!lastVpnStatus?.ok || !lastVpnStatus.ip) {
       showToast('IP saat ini belum terbaca. Coba refresh IP dulu.');
@@ -1477,11 +1836,12 @@ function bindEvents() {
     showToast(`Seluruh ${ids.length} sesi akun berhasil direset.`);
   });
 
-  // Keyboard shortcuts: Cmd/Ctrl + 1..9, Cmd/Ctrl + 0
+  // Keyboard shortcuts: Cmd/Ctrl + 1..9 & Cmd/Ctrl + 0 (10 accounts in active category!)
   window.addEventListener('keydown', (e) => {
     if (!(e.metaKey || e.ctrlKey)) return;
+    const scoped = getScopedAccounts();
     if (e.key >= '1' && e.key <= '9') {
-      const target = config.accounts[Number(e.key) - 1];
+      const target = scoped[Number(e.key) - 1];
       if (target) {
         e.preventDefault();
         activeAccountId = target.id;
@@ -1489,7 +1849,7 @@ function bindEvents() {
         renderLayout();
       }
     } else if (e.key === '0') {
-      const target = config.accounts[9];
+      const target = scoped[9];
       if (target) {
         e.preventDefault();
         activeAccountId = target.id;
@@ -1506,7 +1866,10 @@ async function init() {
     window.vicMuse.getAppInfo(),
   ]);
 
-  if (config.accounts.length > 0) {
+  const scoped = getScopedAccounts();
+  if (scoped.length > 0) {
+    activeAccountId = scoped[0].id;
+  } else if (config.accounts.length > 0) {
     activeAccountId = config.accounts[0].id;
   }
 
@@ -1518,11 +1881,8 @@ async function init() {
   // Check for app update automatically from GitHub Releases on startup
   checkAppUpdate(false);
 
-  // Real-time system & process monitor every 2.5 seconds
   setInterval(refreshPerformance, 2500);
-  // Scan active loaded webviews for running process + token/limit every 4 seconds
   setInterval(scanAllActiveWebviews, 4000);
-  // Auto-refresh VPN / IP every 30 seconds
   setInterval(() => checkVpnStatus(true), 30000);
 }
 
