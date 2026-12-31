@@ -538,7 +538,9 @@ function loadSlotWebview(accountId, forceReload = false) {
       }
       updateSlotBadgesUI(accountId);
       renderSidebarList();
-      setTimeout(() => scanWebviewStatus(accountId), 1500);
+      // Dual-stage scan to catch both fast loads and slower VPN/SPA hydration
+      setTimeout(() => scanWebviewStatus(accountId), 2000);
+      setTimeout(() => scanWebviewStatus(accountId), 6000);
     });
 
     wv.addEventListener('did-navigate', (e) => {
@@ -565,8 +567,16 @@ function loadSlotWebview(accountId, forceReload = false) {
 const WEBVIEW_SCAN_SCRIPT = `
 (() => {
   try {
-    const rawText = (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 20000);
-    const flatText = rawText.replace(/\\s+/g, ' ');
+    const rawText = (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 28000);
+    // Also gather aria-label, title, and SVG text nodes (tooltips, charts, badges)
+    const extraParts = [];
+    const labeled = document.querySelectorAll('[aria-label], [title], svg text');
+    for (let i = 0; i < Math.min(labeled.length, 300); i++) {
+      const el = labeled[i];
+      const v = el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('title')) || el.textContent || '';
+      if (v && v.length <= 120) extraParts.push(v);
+    }
+    const flatText = (rawText + ' ' + extraParts.join(' ')).replace(/\\s+/g, ' ');
     const lower = flatText.toLowerCase();
 
     // 1. Detect active running process
@@ -576,13 +586,13 @@ const WEBVIEW_SCAN_SCRIPT = `
     const busyKeywords = /\\b(generating|processing|uploading|rendering|transcribing|encoding|in progress|stop generating|cancel generation)\\b/i;
     const isBusy = hasProgressEl || busyKeywords.test(flatText);
 
-    // 2. Detect Token / Credit count
+    // 2. Detect Token / Credit count (supports 1B, 30B, 1.5B, 500M, 1,000,000,000, etc.)
     let tokenText = '';
     const tokenPatterns = [
-      /(\\d+(?:[.,]\\d+)?\\s*[BMK]?\\s*(?:\\/\\s*\\d+(?:[.,]\\d+)?\\s*[BMK]?)?\\s*tokens?)/i,
-      /(tokens?\\s*[:\\-]\\s*\\d+(?:[.,]\\d+)?\\s*[BMK]?)/i,
-      /(\\d+(?:[.,]\\d+)?\\s*[BMK]?\\s*credits?)/i,
-      /(credits?\\s*[:\\-]\\s*\\d+(?:[.,]\\d+)?\\s*[BMK]?)/i
+      /(\\d+(?:[.,]\\d+)*\\s*[BMK]?\\s*(?:\\/\\s*\\d+(?:[.,]\\d+)*\\s*[BMK]?)?\\s*(?:billion|million)?\\s*tokens?)/i,
+      /(?:tokens?|balance|kuota)\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)*\\s*(?:[BMK]|billion|million)?)/i,
+      /(\\d+(?:[.,]\\d+)*\\s*[BMK]?\\s*(?:\\/\\s*\\d+(?:[.,]\\d+)*\\s*[BMK]?)?\\s*credits?)/i,
+      /(?:credits?)\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)*\\s*[BMK]?)/i
     ];
     for (const re of tokenPatterns) {
       const m = flatText.match(re);
@@ -603,59 +613,66 @@ const WEBVIEW_SCAN_SCRIPT = `
       limitText = 'Hampir habis';
     }
 
-    // 4. Detect Weekly Limit % used (multi-line safe + progressbar aria-valuenow/width fallback)
+    // 4. Detect Weekly Limit % used (used %, remaining % -> 100-x, fraction, or progressbar)
     let weeklyUsedPercent = null;
     const weeklyPctPatterns = [
-      /weekly\\s*(?:limit|usage|quota)?[\\s\\S]{0,140}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i,
-      /(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:used|of\\s+weekly|terpakai|limit)/i,
-      /(?:used|terpakai|usage)[\\s:\\-]{0,20}(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i,
-      /limit[\\s\\S]{0,80}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i
+      { re: /weekly[\\s\\S]{0,160}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:used|terpakai)?/i, invert: false },
+      { re: /(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:used|of\\s+weekly|terpakai)/i, invert: false },
+      { re: /(?:used|terpakai|usage)[\\s:\\-]{0,20}(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i, invert: false },
+      { re: /weekly[\\s\\S]{0,120}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:remaining|left|sisa)/i, invert: true },
+      { re: /(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:remaining|left|sisa)/i, invert: true },
+      { re: /limit[\\s\\S]{0,100}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i, invert: false }
     ];
-    for (const re of weeklyPctPatterns) {
-      const m = flatText.match(re);
+    for (const item of weeklyPctPatterns) {
+      const m = flatText.match(item.re);
       if (m && m[1]) {
-        const val = Math.round(parseFloat(m[1].replace(',', '.')));
+        let val = Math.round(parseFloat(m[1].replace(',', '.')));
         if (!Number.isNaN(val) && val >= 0 && val <= 100) {
-          weeklyUsedPercent = val;
+          weeklyUsedPercent = item.invert ? Math.max(0, 100 - val) : val;
           break;
         }
       }
     }
 
-    // Fallback: inspect [role="progressbar"] or progress elements near "weekly" / "limit" / "usage"
+    // Fallback: progressbar / style.width near weekly/limit/usage
     if (weeklyUsedPercent === null) {
-      const bars = document.querySelectorAll('[role="progressbar"], progress, [aria-valuenow]');
+      const bars = document.querySelectorAll('[role="progressbar"], progress, [aria-valuenow], [style*="width"]');
       for (const bar of bars) {
-        const ctx = ((bar.parentElement && bar.parentElement.innerText) || (bar.closest('div,section') && bar.closest('div,section').innerText) || '').toLowerCase();
-        if (ctx.includes('weekly') || ctx.includes('limit') || ctx.includes('quota') || ctx.includes('usage') || ctx.includes('token')) {
-          const nowAttr = bar.getAttribute('aria-valuenow') || bar.getAttribute('value');
-          const maxAttr = bar.getAttribute('aria-valuemax') || bar.getAttribute('max') || '100';
-          if (nowAttr !== null && nowAttr !== '') {
-            const nowNum = parseFloat(nowAttr);
-            const maxNum = parseFloat(maxAttr) || 100;
-            if (!Number.isNaN(nowNum) && maxNum > 0) {
-              const pct = Math.round((nowNum / maxNum) * 100);
-              if (pct >= 0 && pct <= 100) {
-                weeklyUsedPercent = pct;
-                break;
-              }
+        const container = bar.closest('div, section, li, aside') || bar.parentElement;
+        const ctx = (container && container.innerText ? container.innerText : '').toLowerCase();
+        if (!(ctx.includes('weekly') || ctx.includes('limit') || ctx.includes('quota') || ctx.includes('usage'))) continue;
+
+        const nowAttr = bar.getAttribute('aria-valuenow') || bar.getAttribute('value');
+        const maxAttr = bar.getAttribute('aria-valuemax') || bar.getAttribute('max') || '100';
+        if (nowAttr !== null && nowAttr !== '') {
+          const nowNum = parseFloat(nowAttr);
+          const maxNum = parseFloat(maxAttr) || 100;
+          if (!Number.isNaN(nowNum) && maxNum > 0) {
+            const pct = Math.round((nowNum / maxNum) * 100);
+            if (pct >= 0 && pct <= 100) {
+              weeklyUsedPercent = pct;
+              break;
             }
           }
-          const wStyle = (bar.style && bar.style.width) || '';
-          const wm = wStyle.match(/(\\d{1,3}(?:\\.\\d+)?)%/);
-          if (wm) {
-            weeklyUsedPercent = Math.max(0, Math.min(100, Math.round(parseFloat(wm[1]))));
+        }
+        const wStyle = (bar.style && bar.style.width) || '';
+        const wm = wStyle.match(/^(\\d{1,3}(?:\\.\\d+)?)%$/);
+        if (wm) {
+          const pct = Math.max(0, Math.min(100, Math.round(parseFloat(wm[1]))));
+          if (pct > 0 && pct <= 100) {
+            weeklyUsedPercent = pct;
             break;
           }
         }
       }
     }
 
-    // 5. Detect Weekly Limit reset / until date (month names, ISO, DD/MM/YYYY, or relative "resets in X days")
+    // 5. Detect Weekly Limit reset / until date
     let weeklyLimitUntil = '';
+    const dateToken = '((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4})';
     const datePatterns = [
-      /(?:resets?(?:\\s+on|\\s+at)?|until|sampai|s\\/d|expires?(?:\\s+on)?|renew(?:s|ed)?(?:\\s+on)?)\\s*[:\\-]?\\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\\s+)?((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4})/i,
-      /weekly[\\s\\S]{0,120}?((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4})/i
+      new RegExp('(?:resets?(?:\\\\s+on|\\\\s+at)?|next\\\\s+reset|until|valid\\\\s+until|sampai|s\\\\/d|expires?(?:\\\\s+on)?|renew(?:s|ed)?(?:\\\\s+on)?)\\\\s*[:\\\\-]?\\\\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\\\\s+)?' + dateToken, 'i'),
+      new RegExp('weekly[\\\\s\\\\S]{0,160}?' + dateToken, 'i')
     ];
     for (const re of datePatterns) {
       const m = flatText.match(re);
@@ -665,9 +682,9 @@ const WEBVIEW_SCAN_SCRIPT = `
       }
     }
 
-    // Fallback: relative "resets in 4 days" / "in 5d" -> compute exact YYYY-MM-DD date
+    // Fallback: relative countdown ("resets in 4 days", "in 3d 12h", "5 hari lagi")
     if (!weeklyLimitUntil) {
-      const rel = flatText.match(/(?:resets?\\s+in|in)\\s+(\\d{1,2})\\s*(?:days?|d\\b|hari)/i);
+      const rel = flatText.match(/(?:resets?\\s+in|reset\\s+in|in)\\s+(\\d{1,2})\\s*(?:days?|d\\b|hari)/i);
       if (rel && rel[1]) {
         const days = parseInt(rel[1], 10);
         if (!Number.isNaN(days) && days >= 0 && days <= 31) {
@@ -1348,58 +1365,45 @@ function renderSidebarListNow() {
     if (acc.limitStatus === 'limit') card.classList.add('is-limit');
 
     const statusClass = !loaded ? 'sleeping' : busy ? 'busy' : 'active';
-    const statusLabel = !loaded ? '💤 Tidur' : busy ? '⚡ PROSES' : '🟢 Aktif';
-
-    const catTag = showCatTag
-      ? `<span class="meta-pill">${getCategoryById(acc.categoryId)?.name || 'Kat'}</span>`
-      : '';
-
-    const tokenBadge = acc.tokenText
-      ? `<span class="meta-pill" title="Token: ${acc.tokenText}">🪙 ${acc.tokenText}</span>`
-      : '';
-
-    let limitBadge = '';
-    if (acc.limitStatus === 'limit') {
-      limitBadge = `<span class="meta-pill limit-hit">⛔ ${acc.limitText || 'LIMIT'}</span>`;
-    } else if (acc.limitStatus === 'low') {
-      limitBadge = `<span class="meta-pill limit-low">⚠ ${acc.limitText || 'Hampir Habis'}</span>`;
-    } else if (acc.limitStatus === 'ok') {
-      limitBadge = `<span class="meta-pill limit-ok">✓ ${acc.limitText || 'Aman'}</span>`;
-    } else if (acc.limitText) {
-      limitBadge = `<span class="meta-pill">${acc.limitText}</span>`;
-    }
+    const statusLabel = !loaded ? 'Tidur' : busy ? 'Proses' : 'Aktif';
 
     const pct = acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined ? acc.weeklyUsedPercent : null;
-    const pctClass = pct !== null ? (pct >= 95 ? 'critical' : pct >= 75 ? 'warn' : '') : '';
-    const pctLabel = pct !== null ? `${pct}% used` : '--% used';
-    const dateLabel = acc.weeklyLimitUntil ? `s/d ${formatShortDate(acc.weeklyLimitUntil)}` : 's/d --';
+    const pctClass = pct !== null ? (pct >= 95 ? 'critical' : pct >= 75 ? 'warn' : '') : 'muted';
+    const pctLabel = pct !== null ? `${pct}%` : '--%';
+    const dateLabel = acc.weeklyLimitUntil ? formatShortDate(acc.weeklyLimitUntil) : '--';
     const barWidth = pct !== null ? pct : 0;
-    const weeklyHtml = `
-      <div class="weekly-bar-wrap" title="Auto-detek Weekly Limit dari halaman Muse (klik ✎ jika ingin koreksi manual)">
-        <div class="weekly-bar-meta">
-          <strong class="${pctClass}">📅 Weekly: ${pctLabel}</strong>
-          <span>${dateLabel}</span>
-        </div>
-        <div class="weekly-track"><div class="weekly-fill ${pctClass}" style="width:${barWidth}%"></div></div>
-      </div>
-    `;
+
+    const tokenDisplay = acc.tokenText || 'Menunggu scan';
+    const tokenClass = acc.tokenText ? '' : 'muted';
+    const catSuffix = showCatTag ? ` · ${getCategoryById(acc.categoryId)?.name || ''}` : '';
 
     card.innerHTML = `
       <div class="acc-card-top">
-        <input type="checkbox" class="acc-select-cb" ${checked ? 'checked' : ''} title="Pilih untuk Bulk Edit/Hapus" />
-        <span class="tab-badge" style="background:${acc.color}">${globalIdx}</span>
-        <span class="acc-card-name">${acc.name}</span>
+        <input type="checkbox" class="acc-select-cb" ${checked ? 'checked' : ''} title="Pilih untuk Bulk Edit/Cache/Hapus" />
+        <span class="acc-num-badge">${globalIdx}</span>
+        <span class="acc-card-name" title="${acc.name}${catSuffix}">${acc.name}</span>
         <span class="acc-status-pill ${statusClass}">${statusLabel}</span>
       </div>
-      ${weeklyHtml}
-      <div class="acc-card-bottom">
-        <div class="acc-meta-badges">
-          ${catTag}${tokenBadge}${limitBadge || (!tokenBadge && !catTag ? '<span class="meta-pill">🪙 Menunggu scan...</span>' : '')}
+
+      <div class="acc-info-grid">
+        <div class="acc-info-row">
+          <span class="acc-info-label">Token</span>
+          <span class="acc-info-val ${tokenClass}">${tokenDisplay}</span>
         </div>
+        <div class="acc-info-row">
+          <span class="acc-info-label">Weekly</span>
+          <span class="acc-info-val ${pctClass}">${pctLabel} · s/d ${dateLabel}</span>
+        </div>
+        <div class="weekly-track"><div class="weekly-fill ${pctClass === 'muted' ? '' : pctClass}" style="width:${barWidth}%"></div></div>
+      </div>
+
+      <div class="acc-card-bottom">
+        <span class="acc-info-label" style="font-size:9.5px">${acc.limitStatus === 'limit' ? '⛔ Limit tercapai' : acc.limitStatus === 'low' ? '⚠ Hampir limit' : showCatTag ? (getCategoryById(acc.categoryId)?.name || '') : ''}</span>
         <div class="acc-card-actions">
-          <button class="mini-btn btn-toggle-power" title="${loaded ? 'Tidurkan akun ini (hemat RAM)' : 'Buka akun ini'}">${loaded ? '💤' : '▶'}</button>
-          <button class="mini-btn btn-toggle-busy ${acc.manualBusy ? 'busy-on' : ''}" title="Tandai sedang ada proses berjalan">⚡</button>
-          <button class="mini-btn btn-edit-token" title="Edit Akun, Kategori, Token & Weekly Limit">✎</button>
+          <button class="mini-btn btn-toggle-power" title="${loaded ? 'Tidurkan (hemat RAM)' : 'Buka akun'}">${loaded ? 'Tidur' : 'Buka'}</button>
+          <button class="mini-btn btn-scan-now" title="Scan ulang Token & Weekly Limit sekarang">🔍</button>
+          <button class="mini-btn btn-toggle-busy ${acc.manualBusy ? 'busy-on' : ''}" title="Kunci status Proses (tidak auto-tidur)">⚡</button>
+          <button class="mini-btn btn-edit-token" title="Edit Akun / Kategori / Token">✎</button>
         </div>
       </div>
     `;
@@ -1435,6 +1439,19 @@ function renderSidebarListNow() {
         }
         renderLayout();
         loadSlotWebview(acc.id);
+      }
+    });
+
+    card.querySelector('.btn-scan-now').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!loaded) {
+        activeAccountId = acc.id;
+        renderLayout();
+        loadSlotWebview(acc.id);
+        showToast(`Membuka & memindai ${acc.name}...`);
+      } else {
+        await scanWebviewStatus(acc.id);
+        showToast(`Scan selesai untuk ${acc.name}.`);
       }
     });
 
