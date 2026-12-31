@@ -1146,8 +1146,30 @@ html, body {
   border-top: 1px solid var(--border);
   background: var(--surface);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: 1.3fr 0.7fr 1fr;
+  gap: 5px;
+}
+
+.btn-sidebar-scan {
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #86efac;
+  border-radius: 7px;
+  padding: 6px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-sidebar-scan:hover {
+  background: rgba(34, 197, 94, 0.28);
+  color: #fff;
+}
+
+.btn-sidebar-scan:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .btn-sidebar-bulk {

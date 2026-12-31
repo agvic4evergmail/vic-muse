@@ -65,6 +65,7 @@ const el = {
   bulkSleepBtn: document.getElementById('bulkSleepBtn'),
   bulkDeleteBtn: document.getElementById('bulkDeleteBtn'),
   accountList: document.getElementById('accountList'),
+  autoScanCatBtn: document.getElementById('autoScanCatBtn'),
   sidebarAdd1Btn: document.getElementById('sidebarAdd1Btn'),
   openBulkAddBtn: document.getElementById('openBulkAddBtn'),
   accountCountSub: document.getElementById('accountCountSub'),
@@ -599,15 +600,18 @@ function loadSlotWebview(accountId, forceReload = false) {
 const WEBVIEW_SCAN_SCRIPT = `
 (() => {
   try {
-    const bodyText = (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 12000);
-    const lower = bodyText.toLowerCase();
+    const rawText = (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 20000);
+    const flatText = rawText.replace(/\\s+/g, ' ');
+    const lower = flatText.toLowerCase();
 
+    // 1. Detect active running process
     const hasProgressEl = Boolean(
-      document.querySelector('progress, [role="progressbar"], [aria-busy="true"], .animate-spin, [class*="spinner"], [class*="progress"]')
+      document.querySelector('progress, [aria-busy="true"], .animate-spin, [class*="spinner"]')
     );
     const busyKeywords = /\\b(generating|processing|uploading|rendering|transcribing|encoding|in progress|stop generating|cancel generation)\\b/i;
-    const isBusy = hasProgressEl || busyKeywords.test(bodyText);
+    const isBusy = hasProgressEl || busyKeywords.test(flatText);
 
+    // 2. Detect Token / Credit count
     let tokenText = '';
     const tokenPatterns = [
       /(\\d+(?:[.,]\\d+)?\\s*[BMK]?\\s*(?:\\/\\s*\\d+(?:[.,]\\d+)?\\s*[BMK]?)?\\s*tokens?)/i,
@@ -616,16 +620,17 @@ const WEBVIEW_SCAN_SCRIPT = `
       /(credits?\\s*[:\\-]\\s*\\d+(?:[.,]\\d+)?\\s*[BMK]?)/i
     ];
     for (const re of tokenPatterns) {
-      const m = bodyText.match(re);
+      const m = flatText.match(re);
       if (m && m[1]) {
         tokenText = m[1].replace(/\\s+/g, ' ').trim().slice(0, 28);
         break;
       }
     }
 
+    // 3. Detect Limit / Quota status
     let limitStatus = '';
     let limitText = '';
-    if (/\\b(limit reached|quota exceeded|out of tokens|insufficient tokens|no tokens left|upgrade to continue|rate limit)\\b/i.test(lower)) {
+    if (/\\b(limit reached|quota exceeded|out of tokens|insufficient tokens|no tokens left|upgrade to continue|rate limit|100%\\s*used)\\b/i.test(lower)) {
       limitStatus = 'limit';
       limitText = 'Limit tercapai';
     } else if (/\\b(low tokens|almost out|running low|9[0-9]%\\s*used)\\b/i.test(lower)) {
@@ -633,17 +638,18 @@ const WEBVIEW_SCAN_SCRIPT = `
       limitText = 'Hampir habis';
     }
 
-    // 4. Detect Weekly Limit percentage used & reset/until date
+    // 4. Detect Weekly Limit % used (multi-line safe + progressbar aria-valuenow/width fallback)
     let weeklyUsedPercent = null;
     const weeklyPctPatterns = [
-      /weekly[^\\n]{0,60}?(\\d{1,3})\\s*%/i,
-      /(\\d{1,3})\\s*%\\s*(?:used|of\\s+weekly)/i,
-      /used[^\\n]{0,20}?(\\d{1,3})\\s*%/i
+      /weekly\\s*(?:limit|usage|quota)?[\\s\\S]{0,140}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i,
+      /(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:used|of\\s+weekly|terpakai|limit)/i,
+      /(?:used|terpakai|usage)[\\s:\\-]{0,20}(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i,
+      /limit[\\s\\S]{0,80}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i
     ];
     for (const re of weeklyPctPatterns) {
-      const m = bodyText.match(re);
+      const m = flatText.match(re);
       if (m && m[1]) {
-        const val = parseInt(m[1], 10);
+        const val = Math.round(parseFloat(m[1].replace(',', '.')));
         if (!Number.isNaN(val) && val >= 0 && val <= 100) {
           weeklyUsedPercent = val;
           break;
@@ -651,15 +657,61 @@ const WEBVIEW_SCAN_SCRIPT = `
       }
     }
 
+    // Fallback: inspect [role="progressbar"] or progress elements near "weekly" / "limit" / "usage"
+    if (weeklyUsedPercent === null) {
+      const bars = document.querySelectorAll('[role="progressbar"], progress, [aria-valuenow]');
+      for (const bar of bars) {
+        const ctx = ((bar.parentElement && bar.parentElement.innerText) || (bar.closest('div,section') && bar.closest('div,section').innerText) || '').toLowerCase();
+        if (ctx.includes('weekly') || ctx.includes('limit') || ctx.includes('quota') || ctx.includes('usage') || ctx.includes('token')) {
+          const nowAttr = bar.getAttribute('aria-valuenow') || bar.getAttribute('value');
+          const maxAttr = bar.getAttribute('aria-valuemax') || bar.getAttribute('max') || '100';
+          if (nowAttr !== null && nowAttr !== '') {
+            const nowNum = parseFloat(nowAttr);
+            const maxNum = parseFloat(maxAttr) || 100;
+            if (!Number.isNaN(nowNum) && maxNum > 0) {
+              const pct = Math.round((nowNum / maxNum) * 100);
+              if (pct >= 0 && pct <= 100) {
+                weeklyUsedPercent = pct;
+                break;
+              }
+            }
+          }
+          const wStyle = (bar.style && bar.style.width) || '';
+          const wm = wStyle.match(/(\\d{1,3}(?:\\.\\d+)?)%/);
+          if (wm) {
+            weeklyUsedPercent = Math.max(0, Math.min(100, Math.round(parseFloat(wm[1]))));
+            break;
+          }
+        }
+      }
+    }
+
+    // 5. Detect Weekly Limit reset / until date (month names, ISO, DD/MM/YYYY, or relative "resets in X days")
     let weeklyLimitUntil = '';
     const datePatterns = [
-      /(?:resets?(?:\\s+on)?|until|sampai|expires?(?:\\s+on)?)\\s*[:\\-]?\\s*((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2})/i
+      /(?:resets?(?:\\s+on|\\s+at)?|until|sampai|s\\/d|expires?(?:\\s+on)?|renew(?:s|ed)?(?:\\s+on)?)\\s*[:\\-]?\\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\\s+)?((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4})/i,
+      /weekly[\\s\\S]{0,120}?((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4})/i
     ];
     for (const re of datePatterns) {
-      const m = bodyText.match(re);
+      const m = flatText.match(re);
       if (m && m[1]) {
         weeklyLimitUntil = m[1].replace(/\\s+/g, ' ').trim().slice(0, 24);
         break;
+      }
+    }
+
+    // Fallback: relative "resets in 4 days" / "in 5d" -> compute exact YYYY-MM-DD date
+    if (!weeklyLimitUntil) {
+      const rel = flatText.match(/(?:resets?\\s+in|in)\\s+(\\d{1,2})\\s*(?:days?|d\\b|hari)/i);
+      if (rel && rel[1]) {
+        const days = parseInt(rel[1], 10);
+        if (!Number.isNaN(days) && days >= 0 && days <= 31) {
+          const d = new Date(Date.now() + days * 86400000);
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const dd = String(d.getDate()).padStart(2, '0');
+          weeklyLimitUntil = yyyy + '-' + mm + '-' + dd;
+        }
       }
     }
 
@@ -1336,25 +1388,20 @@ function renderSidebarList() {
       limitBadge = `<span class="meta-pill">${acc.limitText}</span>`;
     }
 
-    const hasWeekly =
-      (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined) || Boolean(acc.weeklyLimitUntil);
-    let weeklyHtml = '';
-    if (hasWeekly) {
-      const pct = acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined ? acc.weeklyUsedPercent : null;
-      const pctClass = pct !== null ? (pct >= 95 ? 'critical' : pct >= 75 ? 'warn' : '') : '';
-      const pctLabel = pct !== null ? `${pct}% used` : 'Weekly';
-      const dateLabel = acc.weeklyLimitUntil ? `s/d ${formatShortDate(acc.weeklyLimitUntil)}` : 'Tanggal belum diset';
-      const barWidth = pct !== null ? pct : 0;
-      weeklyHtml = `
-        <div class="weekly-bar-wrap">
-          <div class="weekly-bar-meta">
-            <strong class="${pctClass}">📅 ${pctLabel}</strong>
-            <span>${dateLabel}</span>
-          </div>
-          ${pct !== null ? `<div class="weekly-track"><div class="weekly-fill ${pctClass}" style="width:${barWidth}%"></div></div>` : ''}
+    const pct = acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined ? acc.weeklyUsedPercent : null;
+    const pctClass = pct !== null ? (pct >= 95 ? 'critical' : pct >= 75 ? 'warn' : '') : '';
+    const pctLabel = pct !== null ? `${pct}% used` : '--% used';
+    const dateLabel = acc.weeklyLimitUntil ? `s/d ${formatShortDate(acc.weeklyLimitUntil)}` : 's/d --';
+    const barWidth = pct !== null ? pct : 0;
+    const weeklyHtml = `
+      <div class="weekly-bar-wrap" title="Auto-detek Weekly Limit dari halaman Muse (klik ✎ jika ingin koreksi manual)">
+        <div class="weekly-bar-meta">
+          <strong class="${pctClass}">📅 Weekly: ${pctLabel}</strong>
+          <span>${dateLabel}</span>
         </div>
-      `;
-    }
+        <div class="weekly-track"><div class="weekly-fill ${pctClass}" style="width:${barWidth}%"></div></div>
+      </div>
+    `;
 
     card.innerHTML = `
       <div class="acc-card-top">
@@ -1366,7 +1413,7 @@ function renderSidebarList() {
       ${weeklyHtml}
       <div class="acc-card-bottom">
         <div class="acc-meta-badges">
-          ${catTag}${tokenBadge}${limitBadge || (!tokenBadge && !catTag && !hasWeekly ? '<span class="meta-pill">Belum ada info token</span>' : '')}
+          ${catTag}${tokenBadge}${limitBadge || (!tokenBadge && !catTag ? '<span class="meta-pill">🪙 Menunggu scan...</span>' : '')}
         </div>
         <div class="acc-card-actions">
           <button class="mini-btn btn-toggle-power" title="${loaded ? 'Tidurkan akun ini (hemat RAM)' : 'Buka akun ini'}">${loaded ? '💤' : '▶'}</button>
@@ -1742,6 +1789,59 @@ async function saveSettingsFromModal() {
   showToast('Pengaturan berhasil disimpan.');
 }
 
+let isAutoScanningCategory = false;
+
+async function autoScanActiveCategory() {
+  if (isAutoScanningCategory) return;
+  if (isVpnBlocked()) {
+    showToast('VPN Guard aktif: nyalakan HMA VPN dulu sebelum Auto-Scan.');
+    return;
+  }
+
+  const targets = getScopedAccounts();
+  if (targets.length === 0) return;
+
+  isAutoScanningCategory = true;
+  el.autoScanCatBtn.disabled = true;
+  const visibleBefore = new Set(getVisibleAccountIds());
+  let scanned = 0;
+
+  try {
+    showToast(`Auto-Scan berjalan untuk ${targets.length} akun (2 akun per gelombang agar tetap ringan)...`, 4000);
+    const batchSize = 2;
+    for (let i = 0; i < targets.length; i += batchSize) {
+      const batch = targets.slice(i, i + batchSize);
+      el.autoScanCatBtn.textContent = `🔄 ${Math.min(i + batchSize, targets.length)}/${targets.length}`;
+
+      const wasLoaded = new Map();
+      batch.forEach((acc) => {
+        const s = slots.get(acc.id);
+        wasLoaded.set(acc.id, Boolean(s?.webview));
+        if (!s?.webview) {
+          loadSlotWebview(acc.id);
+        }
+      });
+
+      // Wait for pages to render & hydrate token/weekly limit info
+      await new Promise((r) => setTimeout(r, 5500));
+
+      for (const acc of batch) {
+        await scanWebviewStatus(acc.id);
+        scanned++;
+        if (!wasLoaded.get(acc.id) && !visibleBefore.has(acc.id) && !isAccountBusy(acc.id)) {
+          sleepSlotWebview(acc.id, true);
+        }
+      }
+    }
+    showToast(`Auto-Scan selesai! ${scanned} akun sudah dipindai & akun idle ditidurkan kembali.`, 4000);
+  } finally {
+    isAutoScanningCategory = false;
+    el.autoScanCatBtn.disabled = false;
+    el.autoScanCatBtn.textContent = '🔄 Auto-Scan';
+    renderSidebarList();
+  }
+}
+
 function bindEvents() {
   // Sidebar toggle & pool controls
   el.toggleSidebarBtn.addEventListener('click', () => {
@@ -1817,6 +1917,7 @@ function bindEvents() {
   el.bulkSleepBtn.addEventListener('click', handleBulkSleep);
   el.bulkDeleteBtn.addEventListener('click', handleBulkDelete);
 
+  el.autoScanCatBtn.addEventListener('click', autoScanActiveCategory);
   el.sidebarAdd1Btn.addEventListener('click', () => {
     const pref = config.activeCategoryId === 'all' ? config.categories[0]?.id : config.activeCategoryId;
     addAccountsBulkItems([{}], pref, true);
