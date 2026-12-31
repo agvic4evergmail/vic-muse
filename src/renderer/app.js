@@ -130,6 +130,8 @@ const el = {
   bulkAddPrefix: document.getElementById('bulkAddPrefix'),
   bulkAddToken: document.getElementById('bulkAddToken'),
   bulkAddTargetCat: document.getElementById('bulkAddTargetCat'),
+  bulkAddWeeklyUntil: document.getElementById('bulkAddWeeklyUntil'),
+  bulkAddWeeklyUsed: document.getElementById('bulkAddWeeklyUsed'),
   bulkPasteText: document.getElementById('bulkPasteText'),
   // Bulk Edit Modal
   bulkEditModal: document.getElementById('bulkEditModal'),
@@ -141,6 +143,8 @@ const el = {
   bulkEditCategory: document.getElementById('bulkEditCategory'),
   bulkEditToken: document.getElementById('bulkEditToken'),
   bulkEditLimitStatus: document.getElementById('bulkEditLimitStatus'),
+  bulkEditWeeklyUsed: document.getElementById('bulkEditWeeklyUsed'),
+  bulkEditWeeklyUntil: document.getElementById('bulkEditWeeklyUntil'),
   bulkEditLimitText: document.getElementById('bulkEditLimitText'),
   bulkEditUrl: document.getElementById('bulkEditUrl'),
   // Single Token & Limit Modal
@@ -149,6 +153,8 @@ const el = {
   tokenAccountNameInput: document.getElementById('tokenAccountNameInput'),
   tokenCategorySelect: document.getElementById('tokenCategorySelect'),
   tokenValueInput: document.getElementById('tokenValueInput'),
+  weeklyUsedInput: document.getElementById('weeklyUsedInput'),
+  weeklyUntilInput: document.getElementById('weeklyUntilInput'),
   limitValueInput: document.getElementById('limitValueInput'),
   limitStatusSelect: document.getElementById('limitStatusSelect'),
   closeTokenModalBtn: document.getElementById('closeTokenModalBtn'),
@@ -416,6 +422,16 @@ function updateBulkBarUI() {
   }
 }
 
+function formatShortDate(raw) {
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split('-').map(Number);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return `${String(d).padStart(2, '0')} ${months[(m || 1) - 1] || m} ${y}`;
+  }
+  return String(raw).trim();
+}
+
 function updateSlotBadgesUI(accountId) {
   const slot = slots.get(accountId);
   const acc = getAccountById(accountId);
@@ -437,17 +453,29 @@ function updateSlotBadgesUI(accountId) {
 
   slot.busyBtn.classList.toggle('busy-on', Boolean(acc.manualBusy));
 
-  const tok = acc.tokenText ? `🪙 ${acc.tokenText}` : '🪙 Set Token';
-  const lim =
-    acc.limitStatus === 'limit'
-      ? ' · ⛔ LIMIT'
-      : acc.limitStatus === 'low'
-        ? ' · ⚠ Hampir Habis'
-        : acc.limitText
-          ? ` · ${acc.limitText}`
-          : '';
-  slot.tokenBtn.textContent = `${tok}${lim}`;
-  slot.tokenBtn.classList.toggle('limit-hit', acc.limitStatus === 'limit');
+  const parts = [];
+  if (acc.tokenText) parts.push(`🪙 ${acc.tokenText}`);
+  if (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined) {
+    const untilPart = acc.weeklyLimitUntil ? ` s/d ${formatShortDate(acc.weeklyLimitUntil)}` : '';
+    parts.push(`📅 ${acc.weeklyUsedPercent}%${untilPart}`);
+  } else if (acc.weeklyLimitUntil) {
+    parts.push(`📅 s/d ${formatShortDate(acc.weeklyLimitUntil)}`);
+  }
+
+  if (acc.limitStatus === 'limit' || (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent >= 100)) {
+    parts.push('⛔ LIMIT');
+  } else if (acc.limitStatus === 'low' || (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent >= 80)) {
+    parts.push('⚠ Hampir Habis');
+  } else if (acc.limitText) {
+    parts.push(acc.limitText);
+  }
+
+  slot.tokenBtn.textContent = parts.length > 0 ? parts.join(' · ') : '🪙 Set Token & Weekly';
+  slot.tokenBtn.title = `Klik untuk edit Token & Weekly Limit\n${slot.tokenBtn.textContent}`;
+  slot.tokenBtn.classList.toggle(
+    'limit-hit',
+    acc.limitStatus === 'limit' || (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent >= 100)
+  );
 }
 
 function sleepSlotWebview(accountId, silent = false) {
@@ -605,7 +633,37 @@ const WEBVIEW_SCAN_SCRIPT = `
       limitText = 'Hampir habis';
     }
 
-    return { isBusy, tokenText, limitStatus, limitText };
+    // 4. Detect Weekly Limit percentage used & reset/until date
+    let weeklyUsedPercent = null;
+    const weeklyPctPatterns = [
+      /weekly[^\\n]{0,60}?(\\d{1,3})\\s*%/i,
+      /(\\d{1,3})\\s*%\\s*(?:used|of\\s+weekly)/i,
+      /used[^\\n]{0,20}?(\\d{1,3})\\s*%/i
+    ];
+    for (const re of weeklyPctPatterns) {
+      const m = bodyText.match(re);
+      if (m && m[1]) {
+        const val = parseInt(m[1], 10);
+        if (!Number.isNaN(val) && val >= 0 && val <= 100) {
+          weeklyUsedPercent = val;
+          break;
+        }
+      }
+    }
+
+    let weeklyLimitUntil = '';
+    const datePatterns = [
+      /(?:resets?(?:\\s+on)?|until|sampai|expires?(?:\\s+on)?)\\s*[:\\-]?\\s*((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2})/i
+    ];
+    for (const re of datePatterns) {
+      const m = bodyText.match(re);
+      if (m && m[1]) {
+        weeklyLimitUntil = m[1].replace(/\\s+/g, ' ').trim().slice(0, 24);
+        break;
+      }
+    }
+
+    return { isBusy, tokenText, limitStatus, limitText, weeklyUsedPercent, weeklyLimitUntil };
   } catch (e) {
     return null;
   }
@@ -636,6 +694,23 @@ async function scanWebviewStatus(accountId) {
     if (result.limitStatus && result.limitStatus !== acc.limitStatus) {
       acc.limitStatus = result.limitStatus;
       if (result.limitText) acc.limitText = result.limitText;
+      changed = true;
+      scheduleSaveConfig();
+    }
+
+    if (
+      typeof result.weeklyUsedPercent === 'number' &&
+      result.weeklyUsedPercent !== acc.weeklyUsedPercent
+    ) {
+      acc.weeklyUsedPercent = result.weeklyUsedPercent;
+      if (result.weeklyUsedPercent >= 100) acc.limitStatus = 'limit';
+      else if (result.weeklyUsedPercent >= 80 && acc.limitStatus !== 'limit') acc.limitStatus = 'low';
+      changed = true;
+      scheduleSaveConfig();
+    }
+
+    if (result.weeklyLimitUntil && result.weeklyLimitUntil !== acc.weeklyLimitUntil) {
+      acc.weeklyLimitUntil = result.weeklyLimitUntil;
       changed = true;
       scheduleSaveConfig();
     }
@@ -964,6 +1039,11 @@ async function addAccountsBulkItems(items, preferredCatId, focusLast = true) {
       tokenText: (item.tokenText || '').trim(),
       limitText: (item.limitText || '').trim(),
       limitStatus: item.limitStatus || 'unknown',
+      weeklyUsedPercent:
+        item.weeklyUsedPercent === null || item.weeklyUsedPercent === undefined || item.weeklyUsedPercent === ''
+          ? null
+          : Math.max(0, Math.min(100, Number(item.weeklyUsedPercent) || 0)),
+      weeklyLimitUntil: (item.weeklyLimitUntil || '').trim(),
       manualBusy: false,
       lastActiveAt: null,
     };
@@ -1020,11 +1100,16 @@ async function handleConfirmBulkAdd() {
     const count = Math.max(1, Math.min(200, parseInt(el.bulkAddCount.value, 10) || 1));
     const prefix = (el.bulkAddPrefix.value || 'Akun').trim();
     const tokenText = (el.bulkAddToken.value || '').trim();
+    const weeklyLimitUntil = (el.bulkAddWeeklyUntil.value || '').trim();
+    const weeklyUsedRaw = el.bulkAddWeeklyUsed.value.trim();
+    const weeklyUsedPercent = weeklyUsedRaw === '' ? null : Math.max(0, Math.min(100, Number(weeklyUsedRaw) || 0));
     const startNum = config.accounts.length + 1;
 
     const items = Array.from({ length: count }, (_, i) => ({
       name: `${prefix} ${startNum + i}`,
       tokenText,
+      weeklyLimitUntil,
+      weeklyUsedPercent,
     }));
     closeBulkAddModal();
     await addAccountsBulkItems(items, targetCatId, count === 1);
@@ -1058,6 +1143,8 @@ function openBulkEditModal() {
   el.bulkEditRenamePrefix.value = '';
   el.bulkEditToken.value = '';
   el.bulkEditLimitStatus.value = '';
+  el.bulkEditWeeklyUsed.value = '';
+  el.bulkEditWeeklyUntil.value = '';
   el.bulkEditLimitText.value = '';
   el.bulkEditUrl.value = '';
   populateCategoryDropdown(el.bulkEditCategory, true);
@@ -1076,6 +1163,8 @@ async function handleConfirmBulkEdit() {
   const targetCatId = el.bulkEditCategory.value;
   const tokenVal = el.bulkEditToken.value.trim();
   const limitStatusVal = el.bulkEditLimitStatus.value;
+  const weeklyUsedRaw = el.bulkEditWeeklyUsed.value.trim();
+  const weeklyUntilVal = el.bulkEditWeeklyUntil.value.trim();
   const limitTextVal = el.bulkEditLimitText.value.trim();
   const urlVal = el.bulkEditUrl.value.trim();
 
@@ -1093,6 +1182,18 @@ async function handleConfirmBulkEdit() {
     }
     if (limitStatusVal) {
       acc.limitStatus = limitStatusVal;
+    }
+    if (weeklyUsedRaw !== '') {
+      const pct = Math.max(0, Math.min(100, Number(weeklyUsedRaw) || 0));
+      acc.weeklyUsedPercent = pct;
+      if (!limitStatusVal) {
+        if (pct >= 100) acc.limitStatus = 'limit';
+        else if (pct >= 80) acc.limitStatus = 'low';
+        else acc.limitStatus = 'ok';
+      }
+    }
+    if (weeklyUntilVal) {
+      acc.weeklyLimitUntil = weeklyUntilVal;
     }
     if (limitTextVal) {
       acc.limitText = limitTextVal;
@@ -1235,6 +1336,26 @@ function renderSidebarList() {
       limitBadge = `<span class="meta-pill">${acc.limitText}</span>`;
     }
 
+    const hasWeekly =
+      (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined) || Boolean(acc.weeklyLimitUntil);
+    let weeklyHtml = '';
+    if (hasWeekly) {
+      const pct = acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined ? acc.weeklyUsedPercent : null;
+      const pctClass = pct !== null ? (pct >= 95 ? 'critical' : pct >= 75 ? 'warn' : '') : '';
+      const pctLabel = pct !== null ? `${pct}% used` : 'Weekly';
+      const dateLabel = acc.weeklyLimitUntil ? `s/d ${formatShortDate(acc.weeklyLimitUntil)}` : 'Tanggal belum diset';
+      const barWidth = pct !== null ? pct : 0;
+      weeklyHtml = `
+        <div class="weekly-bar-wrap">
+          <div class="weekly-bar-meta">
+            <strong class="${pctClass}">📅 ${pctLabel}</strong>
+            <span>${dateLabel}</span>
+          </div>
+          ${pct !== null ? `<div class="weekly-track"><div class="weekly-fill ${pctClass}" style="width:${barWidth}%"></div></div>` : ''}
+        </div>
+      `;
+    }
+
     card.innerHTML = `
       <div class="acc-card-top">
         <input type="checkbox" class="acc-select-cb" ${checked ? 'checked' : ''} title="Pilih untuk Bulk Edit/Hapus" />
@@ -1242,14 +1363,15 @@ function renderSidebarList() {
         <span class="acc-card-name">${acc.name}</span>
         <span class="acc-status-pill ${statusClass}">${statusLabel}</span>
       </div>
+      ${weeklyHtml}
       <div class="acc-card-bottom">
         <div class="acc-meta-badges">
-          ${catTag}${tokenBadge}${limitBadge || (!tokenBadge && !catTag ? '<span class="meta-pill">Belum ada info token</span>' : '')}
+          ${catTag}${tokenBadge}${limitBadge || (!tokenBadge && !catTag && !hasWeekly ? '<span class="meta-pill">Belum ada info token</span>' : '')}
         </div>
         <div class="acc-card-actions">
           <button class="mini-btn btn-toggle-power" title="${loaded ? 'Tidurkan akun ini (hemat RAM)' : 'Buka akun ini'}">${loaded ? '💤' : '▶'}</button>
           <button class="mini-btn btn-toggle-busy ${acc.manualBusy ? 'busy-on' : ''}" title="Tandai sedang ada proses berjalan">⚡</button>
-          <button class="mini-btn btn-edit-token" title="Edit Akun, Kategori, Token & Limit">✎</button>
+          <button class="mini-btn btn-edit-token" title="Edit Akun, Kategori, Token & Weekly Limit">✎</button>
         </div>
       </div>
     `;
@@ -1545,6 +1667,9 @@ function openTokenModal(accountId) {
   el.tokenAccountNameInput.value = acc.name || '';
   populateCategoryDropdown(el.tokenCategorySelect, false, acc.categoryId);
   el.tokenValueInput.value = acc.tokenText || '';
+  el.weeklyUsedInput.value =
+    acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined ? String(acc.weeklyUsedPercent) : '';
+  el.weeklyUntilInput.value = /^\d{4}-\d{2}-\d{2}$/.test(acc.weeklyLimitUntil || '') ? acc.weeklyLimitUntil : '';
   el.limitValueInput.value = acc.limitText || '';
   el.limitStatusSelect.value = acc.limitStatus || 'unknown';
   el.tokenModal.classList.remove('hidden');
@@ -1560,8 +1685,18 @@ async function saveTokenModal() {
   if (!acc) return;
   acc.name = el.tokenAccountNameInput.value.trim() || acc.name;
   acc.tokenText = el.tokenValueInput.value.trim();
+  const weeklyUsedRaw = el.weeklyUsedInput.value.trim();
+  acc.weeklyUsedPercent = weeklyUsedRaw === '' ? null : Math.max(0, Math.min(100, Number(weeklyUsedRaw) || 0));
+  if (el.weeklyUntilInput.value.trim()) {
+    acc.weeklyLimitUntil = el.weeklyUntilInput.value.trim();
+  }
   acc.limitText = el.limitValueInput.value.trim();
   acc.limitStatus = el.limitStatusSelect.value;
+  if (acc.weeklyUsedPercent !== null && acc.limitStatus === 'unknown') {
+    if (acc.weeklyUsedPercent >= 100) acc.limitStatus = 'limit';
+    else if (acc.weeklyUsedPercent >= 80) acc.limitStatus = 'low';
+    else acc.limitStatus = 'ok';
+  }
 
   const chosenCat = el.tokenCategorySelect.value;
   if (chosenCat && chosenCat !== acc.categoryId) {

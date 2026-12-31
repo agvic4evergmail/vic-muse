@@ -59,6 +59,8 @@ function getDefaultConfig() {
       tokenText: '',
       limitText: '',
       limitStatus: 'unknown', // 'ok' | 'low' | 'limit' | 'unknown'
+      weeklyUsedPercent: null, // 0..100 or null
+      weeklyLimitUntil: '', // YYYY-MM-DD or readable date string
       manualBusy: false,
       lastActiveAt: null,
     })),
@@ -120,6 +122,11 @@ function loadConfig() {
           tokenText: acc.tokenText || '',
           limitText: acc.limitText || '',
           limitStatus: acc.limitStatus || 'unknown',
+          weeklyUsedPercent:
+            acc.weeklyUsedPercent === null || acc.weeklyUsedPercent === undefined || acc.weeklyUsedPercent === ''
+              ? null
+              : Math.max(0, Math.min(100, Number(acc.weeklyUsedPercent) || 0)),
+          weeklyLimitUntil: acc.weeklyLimitUntil || '',
           manualBusy: Boolean(acc.manualBusy),
           lastActiveAt: acc.lastActiveAt || null,
         };

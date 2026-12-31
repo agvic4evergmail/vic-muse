@@ -278,6 +278,16 @@
               <select id="bulkAddTargetCat" class="text-input"></select>
             </div>
           </div>
+          <div class="bulk-grid-2">
+            <div>
+              <label class="field-label" for="bulkAddWeeklyUntil">Weekly Limit s/d Tanggal (opsional)</label>
+              <input id="bulkAddWeeklyUntil" type="date" class="text-input" />
+            </div>
+            <div>
+              <label class="field-label" for="bulkAddWeeklyUsed">Weekly Used % (opsional)</label>
+              <input id="bulkAddWeeklyUsed" type="number" min="0" max="100" class="text-input" placeholder="0 - 100" />
+            </div>
+          </div>
           <p class="field-hint">Jika kategori tujuan sudah penuh (10/10 akun), sisa akun otomatis dibuatkan kategori baru (maksimal 10 akun per kategori).</p>
         </div>
 
@@ -329,6 +339,16 @@
             </select>
           </div>
         </div>
+        <div class="bulk-grid-2">
+          <div>
+            <label class="field-label" for="bulkEditWeeklyUsed">Set Weekly Used (%)</label>
+            <input id="bulkEditWeeklyUsed" type="number" min="0" max="100" class="text-input" placeholder="0 - 100 (kosong = tidak ubah)" />
+          </div>
+          <div>
+            <label class="field-label" for="bulkEditWeeklyUntil">Set Weekly Limit s/d Tanggal</label>
+            <input id="bulkEditWeeklyUntil" type="date" class="text-input" />
+          </div>
+        </div>
         <div>
           <label class="field-label" for="bulkEditLimitText">Set Catatan Limit</label>
           <input id="bulkEditLimitText" type="text" class="text-input" placeholder="Mis. Reset besok / Kuota penuh (kosong = tidak ubah)" />
@@ -364,6 +384,16 @@
         <div>
           <label class="field-label" for="tokenValueInput">Jumlah Token (contoh: 1B, 30B, 450M)</label>
           <input id="tokenValueInput" type="text" class="text-input" placeholder="Contoh: 1B Token" />
+        </div>
+        <div class="bulk-grid-2">
+          <div>
+            <label class="field-label" for="weeklyUsedInput">Weekly Used (%)</label>
+            <input id="weeklyUsedInput" type="number" min="0" max="100" class="text-input" placeholder="0 - 100" />
+          </div>
+          <div>
+            <label class="field-label" for="weeklyUntilInput">Weekly Limit s/d Tanggal</label>
+            <input id="weeklyUntilInput" type="date" class="text-input" />
+          </div>
         </div>
         <div>
           <label class="field-label" for="limitValueInput">Catatan Limit / Kuota</label>
