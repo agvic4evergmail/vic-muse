@@ -4,6 +4,30 @@ const fs = require('fs');
 const os = require('os');
 const { exec } = require('child_process');
 
+// Chromium flags for lightweight 10+ simultaneous webviews
+app.commandLine.appendSwitch('disk-cache-size', '33554432'); // Cap 32MB disk cache per partition
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('enable-features', 'BackForwardCache');
+
+const TRACKER_BLOCK_PATTERNS = [
+  '*://*.google-analytics.com/*',
+  '*://*.googletagmanager.com/*',
+  '*://*.doubleclick.net/*',
+  '*://*.hotjar.com/*',
+  '*://*.hotjar.io/*',
+  '*://*.sentry.io/*',
+  '*://*.mixpanel.com/*',
+  '*://*.segment.io/*',
+  '*://*.segment.com/*',
+  '*://*.intercom.io/*',
+  '*://*.intercomcdn.com/*',
+  '*://*.facebook.net/*',
+  '*://connect.facebook.net/*',
+  '*://*.clarity.ms/*',
+  '*://*.amplitude.com/*',
+];
+const configuredSessionPartitions = new Set();
+
 let autoUpdater = null;
 try {
   ({ autoUpdater } = require('electron-updater'));
@@ -41,8 +65,9 @@ function getDefaultConfig() {
     vpnGuard: false,
     homeIp: null,
     autoLoadAll: false,
-    maxActiveTabs: 5, // Smart active pool limit for 100+ accounts (0 = unlimited)
+    maxActiveTabs: 10, // Optimized for up to 10 simultaneous active accounts
     autoSleepEnabled: true, // Auto-sleep oldest idle tab when exceeding maxActiveTabs
+    liteMode: true, // Block heavy 3rd-party trackers & throttle hidden tabs
     sidebarOpen: true,
     activeCategoryId: 'cat-1',
     nextCategoryId: 2,
@@ -177,6 +202,16 @@ function configureAccountSession(accountId) {
   const partitionName = `persist:vic-muse-${accountId}`;
   const ses = session.fromPartition(partitionName);
   ses.setUserAgent(CHROME_USER_AGENT);
+
+  if (!configuredSessionPartitions.has(partitionName)) {
+    configuredSessionPartitions.add(partitionName);
+    const cfg = loadConfig();
+    if (cfg.liteMode !== false) {
+      ses.webRequest.onBeforeRequest({ urls: TRACKER_BLOCK_PATTERNS }, (_, callback) => {
+        callback({ cancel: true });
+      });
+    }
+  }
 }
 
 function configureAllAccountSessions() {
@@ -424,9 +459,14 @@ function createWindow() {
   });
 }
 
-// Keep OAuth popups (Google, Apple, SSO) inside the same isolated account partition
+// Keep OAuth popups inside the same isolated account partition & enable background throttling
 app.on('web-contents-created', (_, contents) => {
   if (contents.getType() === 'webview') {
+    try {
+      contents.setBackgroundThrottling(true);
+    } catch {
+      // ignore if unsupported
+    }
     contents.setWindowOpenHandler(({ url }) => {
       const popupWin = new BrowserWindow({
         width: 520,
@@ -525,6 +565,24 @@ ipcMain.handle('vpn:set-home-ip', (_, ip) => {
   const cfg = loadConfig();
   cfg.homeIp = ip || null;
   return saveConfig(cfg);
+});
+
+ipcMain.handle('session:clear-cache', async (_, accountIds) => {
+  const ids =
+    Array.isArray(accountIds) && accountIds.length > 0
+      ? accountIds
+      : loadConfig().accounts.map((a) => a.id);
+
+  for (const id of ids) {
+    const ses = session.fromPartition(`persist:vic-muse-${id}`);
+    await ses.clearCache();
+    try {
+      await ses.clearCodeCaches({});
+    } catch {
+      // ignore
+    }
+  }
+  return { ok: true, count: ids.length };
 });
 
 ipcMain.handle('session:clear', async (_, accountId) => {

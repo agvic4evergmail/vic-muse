@@ -32,6 +32,7 @@ let sidebarFilter = 'all';
 let sidebarSearch = '';
 let editingTokenAccountId = null;
 let saveConfigTimer = null;
+let sidebarRenderRaf = null;
 let bulkAddMode = 'generate'; // 'generate' | 'paste'
 
 // Selected account IDs for bulk edit / delete / sleep
@@ -62,6 +63,7 @@ const el = {
   selectedCountLabel: document.getElementById('selectedCountLabel'),
   bulkActionBtns: document.getElementById('bulkActionBtns'),
   bulkEditBtn: document.getElementById('bulkEditBtn'),
+  bulkClearCacheBtn: document.getElementById('bulkClearCacheBtn'),
   bulkSleepBtn: document.getElementById('bulkSleepBtn'),
   bulkDeleteBtn: document.getElementById('bulkDeleteBtn'),
   accountList: document.getElementById('accountList'),
@@ -91,8 +93,8 @@ const el = {
   perfBusyTabsVal: document.getElementById('perfBusyTabsVal'),
   perfEstLimitVal: document.getElementById('perfEstLimitVal'),
   perfAdviceBox: document.getElementById('perfAdviceBox'),
+  clearAllCachePerfBtn: document.getElementById('clearAllCachePerfBtn'),
   sleepInactiveBtn: document.getElementById('sleepInactiveBtn'),
-  addAccountFromPerfBtn: document.getElementById('addAccountFromPerfBtn'),
   vpnWidget: document.getElementById('vpnWidget'),
   vpnStatusText: document.getElementById('vpnStatusText'),
   vpnMetaText: document.getElementById('vpnMetaText'),
@@ -172,6 +174,8 @@ const el = {
   setHomeIpBtn: document.getElementById('setHomeIpBtn'),
   clearHomeIpBtn: document.getElementById('clearHomeIpBtn'),
   autoSleepToggle: document.getElementById('autoSleepToggle'),
+  liteModeToggle: document.getElementById('liteModeToggle'),
+  clearAllCacheBtn: document.getElementById('clearAllCacheBtn'),
   clearAllSessionsBtn: document.getElementById('clearAllSessionsBtn'),
 };
 
@@ -437,46 +441,7 @@ function updateSlotBadgesUI(accountId) {
   const slot = slots.get(accountId);
   const acc = getAccountById(accountId);
   if (!slot || !acc) return;
-
-  const loaded = Boolean(slot.webview);
-  const busy = isAccountBusy(accountId);
-
-  if (!loaded) {
-    slot.statusBadge.className = 'slot-status-badge sleeping';
-    slot.statusBadge.textContent = '💤 Tidur';
-  } else if (busy) {
-    slot.statusBadge.className = 'slot-status-badge busy';
-    slot.statusBadge.textContent = '⚡ Proses';
-  } else {
-    slot.statusBadge.className = 'slot-status-badge';
-    slot.statusBadge.textContent = '🟢 Siap';
-  }
-
   slot.busyBtn.classList.toggle('busy-on', Boolean(acc.manualBusy));
-
-  const parts = [];
-  if (acc.tokenText) parts.push(`🪙 ${acc.tokenText}`);
-  if (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined) {
-    const untilPart = acc.weeklyLimitUntil ? ` s/d ${formatShortDate(acc.weeklyLimitUntil)}` : '';
-    parts.push(`📅 ${acc.weeklyUsedPercent}%${untilPart}`);
-  } else if (acc.weeklyLimitUntil) {
-    parts.push(`📅 s/d ${formatShortDate(acc.weeklyLimitUntil)}`);
-  }
-
-  if (acc.limitStatus === 'limit' || (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent >= 100)) {
-    parts.push('⛔ LIMIT');
-  } else if (acc.limitStatus === 'low' || (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent >= 80)) {
-    parts.push('⚠ Hampir Habis');
-  } else if (acc.limitText) {
-    parts.push(acc.limitText);
-  }
-
-  slot.tokenBtn.textContent = parts.length > 0 ? parts.join(' · ') : '🪙 Set Token & Weekly';
-  slot.tokenBtn.title = `Klik untuk edit Token & Weekly Limit\n${slot.tokenBtn.textContent}`;
-  slot.tokenBtn.classList.toggle(
-    'limit-hit',
-    acc.limitStatus === 'limit' || (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent >= 100)
-  );
 }
 
 function sleepSlotWebview(accountId, silent = false) {
@@ -777,9 +742,11 @@ async function scanWebviewStatus(accountId) {
   }
 }
 
-function scanAllActiveWebviews() {
-  slots.forEach((slot, id) => {
-    if (slot.webview && slot.state === 'loaded') {
+function scanVisibleActiveWebviews() {
+  const visibleIds = new Set(getVisibleAccountIds());
+  visibleIds.forEach((id) => {
+    const slot = slots.get(id);
+    if (slot?.webview && slot.state === 'loaded') {
       scanWebviewStatus(id);
     }
   });
@@ -801,15 +768,6 @@ function createSlotElement(account, displayIndex) {
   const title = document.createElement('span');
   title.className = 'slot-title';
   title.textContent = account.name;
-
-  const statusBadge = document.createElement('span');
-  statusBadge.className = 'slot-status-badge sleeping';
-  statusBadge.textContent = '💤 Tidur';
-
-  const tokenBtn = document.createElement('button');
-  tokenBtn.className = 'slot-token-btn';
-  tokenBtn.title = 'Klik untuk edit info akun, kategori, Token & Limit';
-  tokenBtn.addEventListener('click', () => openTokenModal(account.id));
 
   const backBtn = document.createElement('button');
   backBtn.className = 'slot-btn';
@@ -903,8 +861,6 @@ function createSlotElement(account, displayIndex) {
   toolbar.append(
     badge,
     title,
-    statusBadge,
-    tokenBtn,
     backBtn,
     reloadBtn,
     homeBtn,
@@ -941,8 +897,6 @@ function createSlotElement(account, displayIndex) {
     slotEl,
     badgeEl: badge,
     titleEl: title,
-    statusBadge,
-    tokenBtn,
     busyBtn,
     placeholderNameEl: placeholder.querySelector('.placeholder-name'),
     loadNowBtn,
@@ -1309,6 +1263,25 @@ async function handleBulkDelete() {
   showToast(`${ids.length} akun berhasil dihapus massal.`);
 }
 
+async function handleBulkClearCache() {
+  const ids = [...selectedAccountIds];
+  if (ids.length === 0) return;
+  const res = await window.vicMuse.clearCache(ids);
+  if (res?.ok) {
+    showToast(`🧹 Cache ${res.count} akun terpilih dibersihkan (login tetap aman).`);
+    refreshPerformance();
+  }
+}
+
+async function handleClearAllCache() {
+  const ids = config.accounts.map((a) => a.id);
+  const res = await window.vicMuse.clearCache(ids);
+  if (res?.ok) {
+    showToast(`🧹 Cache seluruh ${res.count} akun berhasil dibersihkan (tanpa logout).`);
+    refreshPerformance();
+  }
+}
+
 function handleBulkSleep() {
   const ids = [...selectedAccountIds];
   let slept = 0;
@@ -1322,6 +1295,14 @@ function handleBulkSleep() {
 
 // --- Sidebar Account List (Scoped by Active Category) ---
 function renderSidebarList() {
+  if (sidebarRenderRaf) return;
+  sidebarRenderRaf = requestAnimationFrame(() => {
+    sidebarRenderRaf = null;
+    renderSidebarListNow();
+  });
+}
+
+function renderSidebarListNow() {
   const scoped = getScopedAccounts();
 
   let cActive = 0;
@@ -1508,6 +1489,13 @@ function renderLayout() {
   slots.forEach((slot, id) => {
     const isVisible = visibleIds.has(id);
     slot.slotEl.classList.toggle('is-visible', isVisible);
+    if (slot.webview) {
+      try {
+        slot.webview.setAudioMuted(!isVisible);
+      } catch {
+        // ignore if webview not yet ready
+      }
+    }
     if (isVisible && !isVpnBlocked()) {
       loadSlotWebview(id);
     }
@@ -1767,6 +1755,7 @@ function openSettingsModal() {
   el.appVersionDisplay.textContent = `v${appInfo.version || '1.2.0'} • Sumber update: GitHub Releases (agvic4evergmail/vic-muse)`;
   el.vpnGuardToggle.checked = Boolean(config.vpnGuard);
   el.autoSleepToggle.checked = Boolean(config.autoSleepEnabled);
+  el.liteModeToggle.checked = config.liteMode !== false;
   el.homeIpDisplay.textContent = config.homeIp
     ? `IP Asli tersimpan: ${config.homeIp}`
     : 'Belum disetel (setel saat HMA VPN mati agar deteksi 100% akurat)';
@@ -1781,6 +1770,7 @@ async function saveSettingsFromModal() {
   config.targetUrl = normalizeUrl(el.targetUrlInput.value);
   config.vpnGuard = el.vpnGuardToggle.checked;
   config.autoSleepEnabled = el.autoSleepToggle.checked;
+  config.liteMode = el.liteModeToggle.checked;
 
   await window.vicMuse.saveConfig(config);
   closeSettingsModal();
@@ -1914,6 +1904,7 @@ function bindEvents() {
   });
 
   el.bulkEditBtn.addEventListener('click', openBulkEditModal);
+  el.bulkClearCacheBtn.addEventListener('click', handleBulkClearCache);
   el.bulkSleepBtn.addEventListener('click', handleBulkSleep);
   el.bulkDeleteBtn.addEventListener('click', handleBulkDelete);
 
@@ -1976,9 +1967,10 @@ function bindEvents() {
     el.perfPanel.classList.add('hidden');
   });
 
+  el.clearAllCachePerfBtn.addEventListener('click', handleClearAllCache);
+  el.clearAllCacheBtn.addEventListener('click', handleClearAllCache);
   el.sleepInactiveBtn.addEventListener('click', sleepIdleTabs);
   el.sleepAllIdleBtn.addEventListener('click', sleepIdleTabs);
-  el.addAccountFromPerfBtn.addEventListener('click', openBulkAddModal);
 
   // Auto-Update buttons
   window.vicMuse.onUpdateStatus(handleUpdateStatusEvent);
@@ -2117,9 +2109,10 @@ async function init() {
   // Check for app update automatically from GitHub Releases on startup
   checkAppUpdate(false);
 
-  setInterval(refreshPerformance, 2500);
-  setInterval(scanAllActiveWebviews, 4000);
-  setInterval(() => checkVpnStatus(true), 30000);
+  // Lightweight polling intervals (low CPU overhead for 10+ simultaneous tabs)
+  setInterval(refreshPerformance, 6000);
+  setInterval(scanVisibleActiveWebviews, 20000);
+  setInterval(() => checkVpnStatus(true), 45000);
 }
 
 init();

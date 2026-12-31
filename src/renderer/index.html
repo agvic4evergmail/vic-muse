@@ -156,8 +156,9 @@
           </label>
           <div id="bulkActionBtns" class="bulk-action-btns hidden">
             <button id="bulkEditBtn" class="mini-btn primary-mini" title="Edit massal akun terpilih">✎ Edit</button>
+            <button id="bulkClearCacheBtn" class="mini-btn" title="Bersihkan cache RAM/disk akun terpilih TANPA logout">🧹</button>
             <button id="bulkSleepBtn" class="mini-btn" title="Tidurkan semua akun terpilih">💤</button>
-            <button id="bulkDeleteBtn" class="mini-btn danger-mini" title="Hapus massal akun terpilih">🗑 Hapus</button>
+            <button id="bulkDeleteBtn" class="mini-btn danger-mini" title="Hapus massal akun terpilih">🗑</button>
           </div>
         </div>
 
@@ -236,8 +237,8 @@
       </div>
 
       <div class="perf-panel-actions">
-        <button id="sleepInactiveBtn" class="btn-secondary-sm" title="Bebaskan RAM dari semua tab idle (tab yang sedang proses tetap aman)">💤 Tidurkan Tab Idle</button>
-        <button id="addAccountFromPerfBtn" class="btn-primary-sm">+ Bulk Akun</button>
+        <button id="clearAllCachePerfBtn" class="btn-secondary-sm" title="Bersihkan cache semua akun tanpa logout untuk hemat RAM/disk">🧹 Clear Cache</button>
+        <button id="sleepInactiveBtn" class="btn-secondary-sm" title="Bebaskan RAM dari semua tab idle (tab yang sedang proses tetap aman)">💤 Tidurkan Idle</button>
       </div>
     </aside>
 
@@ -463,6 +464,14 @@
             </div>
             <input id="autoSleepToggle" type="checkbox" class="switch-input" />
           </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">Mode Ringan 10 Akun (Blokir Tracker &amp; Cache Ringan)</div>
+              <div class="toggle-desc">Memblokir script analytics/tracker berat &amp; membatasi cache agar 10 akun aktif bersamaan jauh lebih enteng (restart app setelah diubah).</div>
+            </div>
+            <input id="liteModeToggle" type="checkbox" class="switch-input" />
+          </div>
         </section>
 
         <section class="settings-section">
@@ -489,7 +498,11 @@
         </section>
 
         <section class="settings-section danger-section">
-          <h3>Reset Sesi</h3>
+          <h3>Cache &amp; Reset Sesi</h3>
+          <div class="danger-row">
+            <span>Bersihkan cache HTTP &amp; JS semua akun (hemat RAM/disk, <strong>tanpa logout</strong>).</span>
+            <button id="clearAllCacheBtn" class="btn-secondary-sm">🧹 Clear Cache Semua Akun</button>
+          </div>
           <div class="danger-row">
             <span>Hapus semua cookies &amp; logout seluruh akun sekaligus.</span>
             <button id="clearAllSessionsBtn" class="btn-danger-sm">Logout Semua Akun</button>
