@@ -548,7 +548,10 @@ function loadSlotWebview(accountId, forceReload = false) {
     });
 
     wv.addEventListener('did-navigate-in-page', (e) => {
-      if (e.isMainFrame) slot.urlInput.value = e.url;
+      if (e.isMainFrame) {
+        slot.urlInput.value = e.url;
+        setTimeout(() => scanWebviewStatus(accountId), 1200);
+      }
     });
 
     slot.placeholder.classList.add('hidden');
@@ -586,18 +589,19 @@ const WEBVIEW_SCAN_SCRIPT = `
     const busyKeywords = /\\b(generating|processing|uploading|rendering|transcribing|encoding|in progress|stop generating|cancel generation)\\b/i;
     const isBusy = hasProgressEl || busyKeywords.test(flatText);
 
-    // 2. Detect Token / Credit count (supports 1B, 30B, 1.5B, 500M, 1,000,000,000, etc.)
+    // 2. Detect Token / Credit count (exact Muse format: "0% used (4B tokens left)" / "(3.9B tokens left)")
     let tokenText = '';
     const tokenPatterns = [
+      /\\((\\d+(?:[.,]\\d+)?\\s*[BMK]?\\s*tokens?\\s*left)\\)/i,
+      /(\\d+(?:[.,]\\d+)?\\s*[BMK]?\\s*tokens?\\s*left)/i,
       /(\\d+(?:[.,]\\d+)*\\s*[BMK]?\\s*(?:\\/\\s*\\d+(?:[.,]\\d+)*\\s*[BMK]?)?\\s*(?:billion|million)?\\s*tokens?)/i,
       /(?:tokens?|balance|kuota)\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)*\\s*(?:[BMK]|billion|million)?)/i,
-      /(\\d+(?:[.,]\\d+)*\\s*[BMK]?\\s*(?:\\/\\s*\\d+(?:[.,]\\d+)*\\s*[BMK]?)?\\s*credits?)/i,
-      /(?:credits?)\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)*\\s*[BMK]?)/i
+      /(\\d+(?:[.,]\\d+)*\\s*[BMK]?\\s*(?:\\/\\s*\\d+(?:[.,]\\d+)*\\s*[BMK]?)?\\s*credits?)/i
     ];
     for (const re of tokenPatterns) {
       const m = flatText.match(re);
       if (m && m[1]) {
-        tokenText = m[1].replace(/\\s+/g, ' ').trim().slice(0, 28);
+        tokenText = m[1].replace(/\\s+/g, ' ').replace(/\\btokens?\\s+left\\b/i, 'left').trim().slice(0, 28);
         break;
       }
     }
@@ -605,26 +609,27 @@ const WEBVIEW_SCAN_SCRIPT = `
     // 3. Detect Limit / Quota status
     let limitStatus = '';
     let limitText = '';
-    if (/\\b(limit reached|quota exceeded|out of tokens|insufficient tokens|no tokens left|upgrade to continue|rate limit|100%\\s*used)\\b/i.test(lower)) {
+    if (/\\b(limit reached|quota exceeded|out of tokens|insufficient tokens|no tokens left|upgrade to continue|rate limit)\\b/i.test(lower)) {
       limitStatus = 'limit';
       limitText = 'Limit tercapai';
-    } else if (/\\b(low tokens|almost out|running low|9[0-9]%\\s*used)\\b/i.test(lower)) {
+    } else if (/\\b(low tokens|almost out|running low)\\b/i.test(lower)) {
       limitStatus = 'low';
       limitText = 'Hampir habis';
     }
 
-    // 4. Detect Weekly Limit % used (used %, remaining % -> 100-x, fraction, or progressbar)
+    // 4. Detect Weekly Limit % used (exact Muse Usage card: "Free plan ... 58% used ... Weekly limit resets on Jan 6")
+    // Exclude "Additional tokens 0% used" by isolating the section before "Additional tokens" first!
+    const beforeAdditional = flatText.split(/additional\\s+tokens/i)[0] || flatText;
     let weeklyUsedPercent = null;
     const weeklyPctPatterns = [
-      { re: /weekly[\\s\\S]{0,160}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:used|terpakai)?/i, invert: false },
-      { re: /(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:used|of\\s+weekly|terpakai)/i, invert: false },
-      { re: /(?:used|terpakai|usage)[\\s:\\-]{0,20}(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i, invert: false },
-      { re: /weekly[\\s\\S]{0,120}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:remaining|left|sisa)/i, invert: true },
-      { re: /(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:remaining|left|sisa)/i, invert: true },
-      { re: /limit[\\s\\S]{0,100}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%/i, invert: false }
+      { src: beforeAdditional, re: /(?:free|pro|plus|starter|basic|team)\\s+plan[\\s\\S]{0,120}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*used/i, invert: false },
+      { src: beforeAdditional, re: /(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*used[\\s\\S]{0,80}?weekly\\s+limit/i, invert: false },
+      { src: beforeAdditional, re: /weekly\\s+limit[\\s\\S]{0,80}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*used/i, invert: false },
+      { src: beforeAdditional, re: /(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*used/i, invert: false },
+      { src: flatText, re: /weekly[\\s\\S]{0,120}?(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:remaining|left|sisa)/i, invert: true }
     ];
     for (const item of weeklyPctPatterns) {
-      const m = flatText.match(item.re);
+      const m = item.src.match(item.re);
       if (m && m[1]) {
         let val = Math.round(parseFloat(m[1].replace(',', '.')));
         if (!Number.isNaN(val) && val >= 0 && val <= 100) {
@@ -634,13 +639,26 @@ const WEBVIEW_SCAN_SCRIPT = `
       }
     }
 
-    // Fallback: progressbar / style.width near weekly/limit/usage
+    if (weeklyUsedPercent !== null) {
+      if (weeklyUsedPercent >= 100) {
+        limitStatus = 'limit';
+        limitText = 'Weekly 100%';
+      } else if (weeklyUsedPercent >= 80 && limitStatus !== 'limit') {
+        limitStatus = 'low';
+        limitText = 'Weekly ' + weeklyUsedPercent + '%';
+      } else if (!limitStatus) {
+        limitStatus = 'ok';
+      }
+    }
+
+    // Fallback: progressbar / style.width near weekly/plan
     if (weeklyUsedPercent === null) {
       const bars = document.querySelectorAll('[role="progressbar"], progress, [aria-valuenow], [style*="width"]');
       for (const bar of bars) {
         const container = bar.closest('div, section, li, aside') || bar.parentElement;
         const ctx = (container && container.innerText ? container.innerText : '').toLowerCase();
-        if (!(ctx.includes('weekly') || ctx.includes('limit') || ctx.includes('quota') || ctx.includes('usage'))) continue;
+        if (ctx.includes('additional tokens')) continue;
+        if (!(ctx.includes('weekly') || ctx.includes('free plan') || ctx.includes('limit') || ctx.includes('usage'))) continue;
 
         const nowAttr = bar.getAttribute('aria-valuenow') || bar.getAttribute('value');
         const maxAttr = bar.getAttribute('aria-valuemax') || bar.getAttribute('max') || '100';
@@ -667,12 +685,12 @@ const WEBVIEW_SCAN_SCRIPT = `
       }
     }
 
-    // 5. Detect Weekly Limit reset / until date
+    // 5. Detect Weekly Limit reset / until date (exact Muse format: "Weekly limit resets on Jan 6")
     let weeklyLimitUntil = '';
-    const dateToken = '((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4})';
     const datePatterns = [
-      new RegExp('(?:resets?(?:\\\\s+on|\\\\s+at)?|next\\\\s+reset|until|valid\\\\s+until|sampai|s\\\\/d|expires?(?:\\\\s+on)?|renew(?:s|ed)?(?:\\\\s+on)?)\\\\s*[:\\\\-]?\\\\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\\\\s+)?' + dateToken, 'i'),
-      new RegExp('weekly[\\\\s\\\\S]{0,160}?' + dateToken, 'i')
+      /weekly\\s+limit\\s+resets?\\s+on\\s+((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4})/i,
+      /(?:resets?(?:\\s+on|\\s+at)?|next\\s+reset|until|valid\\s+until|sampai|s\\/d|expires?(?:\\s+on)?|renew(?:s|ed)?(?:\\s+on)?)\\s*[:\\-]?\\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\\s+)?((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4})/i,
+      /weekly[\\s\\S]{0,160}?((?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*\\.?(?:\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4})/i
     ];
     for (const re of datePatterns) {
       const m = flatText.match(re);
@@ -2128,7 +2146,7 @@ async function init() {
 
   // Lightweight polling intervals (low CPU overhead for 10+ simultaneous tabs)
   setInterval(refreshPerformance, 6000);
-  setInterval(scanVisibleActiveWebviews, 20000);
+  setInterval(scanVisibleActiveWebviews, 8000);
   setInterval(() => checkVpnStatus(true), 45000);
 }
 
