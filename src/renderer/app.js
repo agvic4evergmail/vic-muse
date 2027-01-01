@@ -582,6 +582,13 @@ function loadSlotWebview(accountId, forceReload = false, bypassLimitLock = false
       }
     });
 
+    wv.addEventListener('focus', () => {
+      if (activeAccountId !== accountId) {
+        selectActiveAccount(accountId, true);
+        renderSidebarList();
+      }
+    });
+
     slot.placeholder.classList.add('hidden');
     slot.body.appendChild(wv);
     slot.webview = wv;
@@ -959,7 +966,7 @@ function createSlotElement(account, displayIndex) {
   });
   placeholder.appendChild(loadNowBtn);
 
-  toolbar.addEventListener('click', () => {
+  slotEl.addEventListener('mousedown', () => {
     if (activeAccountId !== account.id) {
       selectActiveAccount(account.id, true);
       renderSidebarList();
@@ -1419,7 +1426,7 @@ function renderSidebarListNow() {
     const checked = selectedAccountIds.has(acc.id);
 
     const locked = isAccountLimitLocked(acc);
-    const isCurrent = acc.id === activeAccountId;
+    const isCurrent = config.layoutMode === 'grid' ? visibleIds.has(acc.id) : acc.id === activeAccountId;
 
     const card = document.createElement('div');
     card.className = 'acc-card';
@@ -1552,7 +1559,9 @@ function renderSidebarListNow() {
 
   if (pendingScrollToActive) {
     pendingScrollToActive = false;
-    const activeCard = el.accountList.querySelector(`.acc-card[data-id="${activeAccountId}"]`);
+    const targetId =
+      config.layoutMode === 'grid' ? (getVisibleAccountIds()[0] ?? activeAccountId) : activeAccountId;
+    const activeCard = el.accountList.querySelector(`.acc-card[data-id="${targetId}"]`);
     if (activeCard) {
       activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -2034,14 +2043,17 @@ function bindEvents() {
   el.cancelBulkEditBtn.addEventListener('click', closeBulkEditModal);
   el.confirmBulkEditBtn.addEventListener('click', handleConfirmBulkEdit);
 
-  // Layout switcher
+  // Layout switcher (Fokus, 2x2, 3x2, 4x2, 5x2) with auto-scroll & active highlight sync
   document.querySelectorAll('.btn-seg[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       config.layoutMode = btn.dataset.mode;
       if (btn.dataset.preset) {
         config.gridPreset = btn.dataset.preset;
-        gridPage = 0;
+        const scoped = getScopedAccounts();
+        const idx = scoped.findIndex((a) => a.id === activeAccountId);
+        gridPage = idx >= 0 ? Math.floor(idx / getGridPageSize()) : 0;
       }
+      pendingScrollToActive = true;
       window.vicMuse.saveConfig(config);
       renderLayout();
     });
@@ -2050,6 +2062,9 @@ function bindEvents() {
   el.prevPageBtn.addEventListener('click', () => {
     if (gridPage > 0) {
       gridPage--;
+      const visible = getVisibleAccountIds();
+      if (visible.length > 0) selectActiveAccount(visible[0], true);
+      else pendingScrollToActive = true;
       renderLayout();
     }
   });
@@ -2058,6 +2073,9 @@ function bindEvents() {
     const maxPage = Math.ceil(getScopedAccounts().length / getGridPageSize()) - 1;
     if (gridPage < maxPage) {
       gridPage++;
+      const visible = getVisibleAccountIds();
+      if (visible.length > 0) selectActiveAccount(visible[0], true);
+      else pendingScrollToActive = true;
       renderLayout();
     }
   });
