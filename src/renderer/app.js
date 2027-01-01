@@ -33,6 +33,7 @@ let sidebarSearch = '';
 let editingTokenAccountId = null;
 let saveConfigTimer = null;
 let sidebarRenderRaf = null;
+let pendingScrollToActive = false;
 let bulkAddMode = 'generate'; // 'generate' | 'paste'
 
 // Selected account IDs for bulk edit / delete / sleep
@@ -259,6 +260,27 @@ function isAccountBusy(accountId) {
   const slot = slots.get(accountId);
   const acc = getAccountById(accountId);
   return Boolean(slot?.isBusy || acc?.manualBusy);
+}
+
+function isAccountLimitLocked(acc) {
+  if (!acc) return false;
+  return acc.limitStatus === 'limit' || (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent >= 100);
+}
+
+function promptLockedAccountWarning(acc) {
+  const resetInfo = acc.weeklyLimitUntil ? ` (reset s/d ${formatShortDate(acc.weeklyLimitUntil)})` : '';
+  showToast(`🔒 ${acc.name} terkunci: Weekly Limit sudah 100%${resetInfo}!`, 4500);
+  return window.confirm(
+    `⛔ PERINGATAN: LIMIT AKUN SUDAH 100%\n\n` +
+      `Akun "${acc.name}" dikunci agar tidak dibuka otomatis${resetInfo}.\n\n` +
+      `Klik Cancel untuk tetap mengunci akun ini (hemat RAM).\n` +
+      `Klik OK hanya jika ingin membuka paksa (misalnya untuk cek apakah limit sudah reset).`
+  );
+}
+
+function selectActiveAccount(accountId, autoScroll = true) {
+  activeAccountId = accountId;
+  if (autoScroll) pendingScrollToActive = true;
 }
 
 function getActiveLoadedCount() {
@@ -498,13 +520,19 @@ function enforceActivePoolLimit(incomingAccountId) {
   }
 }
 
-function loadSlotWebview(accountId, forceReload = false) {
+function loadSlotWebview(accountId, forceReload = false, bypassLimitLock = false) {
   const slot = slots.get(accountId);
   const account = getAccountById(accountId);
   if (!slot || !account) return;
 
   if (isVpnBlocked()) {
     showToast('VPN Guard aktif: nyalakan HMA VPN dulu atau klik "Lanjutkan Saja".');
+    return;
+  }
+
+  if (!slot.webview && isAccountLimitLocked(account) && !bypassLimitLock) {
+    const resetInfo = account.weeklyLimitUntil ? ` (s/d ${formatShortDate(account.weeklyLimitUntil)})` : '';
+    showToast(`🔒 ${account.name} terkunci karena limit sudah 100%${resetInfo}.`, 4000);
     return;
   }
 
@@ -871,7 +899,7 @@ function createSlotElement(account, displayIndex) {
   maxBtn.title = 'Fokus penuh';
   maxBtn.textContent = '⤢';
   maxBtn.addEventListener('click', () => {
-    activeAccountId = account.id;
+    selectActiveAccount(account.id, true);
     config.layoutMode = 'tabs';
     window.vicMuse.saveConfig(config);
     renderLayout();
@@ -920,8 +948,23 @@ function createSlotElement(account, displayIndex) {
   const loadNowBtn = document.createElement('button');
   loadNowBtn.className = 'btn-primary';
   loadNowBtn.textContent = `▶ Buka ${account.name}`;
-  loadNowBtn.addEventListener('click', () => loadSlotWebview(account.id));
+  loadNowBtn.addEventListener('click', () => {
+    const acc = getAccountById(account.id);
+    if (isAccountLimitLocked(acc)) {
+      if (!promptLockedAccountWarning(acc)) return;
+      loadSlotWebview(account.id, false, true);
+      return;
+    }
+    loadSlotWebview(account.id);
+  });
   placeholder.appendChild(loadNowBtn);
+
+  toolbar.addEventListener('click', () => {
+    if (activeAccountId !== account.id) {
+      selectActiveAccount(account.id, true);
+      renderSidebarList();
+    }
+  });
 
   body.appendChild(placeholder);
   slotEl.append(toolbar, body);
@@ -1375,15 +1418,19 @@ function renderSidebarListNow() {
     const busy = isAccountBusy(acc.id);
     const checked = selectedAccountIds.has(acc.id);
 
+    const locked = isAccountLimitLocked(acc);
+    const isCurrent = acc.id === activeAccountId;
+
     const card = document.createElement('div');
     card.className = 'acc-card';
-    if (visibleIds.has(acc.id)) card.classList.add('is-current');
+    card.dataset.id = String(acc.id);
+    if (isCurrent) card.classList.add('is-current');
     if (checked) card.classList.add('is-selected');
     if (busy) card.classList.add('is-busy');
-    if (acc.limitStatus === 'limit') card.classList.add('is-limit');
+    if (locked) card.classList.add('is-locked');
 
-    const statusClass = !loaded ? 'sleeping' : busy ? 'busy' : 'active';
-    const statusLabel = !loaded ? 'Tidur' : busy ? 'Proses' : 'Aktif';
+    const statusClass = locked && !loaded ? 'locked' : !loaded ? 'sleeping' : busy ? 'busy' : 'active';
+    const statusLabel = locked && !loaded ? '🔒 Limit 100%' : !loaded ? 'Tidur' : busy ? 'Proses' : 'Aktif';
 
     const pct = acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined ? acc.weeklyUsedPercent : null;
     const pctClass = pct !== null ? (pct >= 95 ? 'critical' : pct >= 75 ? 'warn' : '') : 'muted';
@@ -1394,12 +1441,14 @@ function renderSidebarListNow() {
     const tokenDisplay = acc.tokenText || 'Menunggu scan';
     const tokenClass = acc.tokenText ? '' : 'muted';
     const catSuffix = showCatTag ? ` · ${getCategoryById(acc.categoryId)?.name || ''}` : '';
+    const currentTagHtml = isCurrent ? '<span class="acc-current-tag">DIPAKAI</span>' : '';
 
     card.innerHTML = `
       <div class="acc-card-top">
         <input type="checkbox" class="acc-select-cb" ${checked ? 'checked' : ''} title="Pilih untuk Bulk Edit/Cache/Hapus" />
         <span class="acc-num-badge">${globalIdx}</span>
         <span class="acc-card-name" title="${acc.name}${catSuffix}">${acc.name}</span>
+        ${currentTagHtml}
         <span class="acc-status-pill ${statusClass}">${statusLabel}</span>
       </div>
 
@@ -1416,9 +1465,9 @@ function renderSidebarListNow() {
       </div>
 
       <div class="acc-card-bottom">
-        <span class="acc-info-label" style="font-size:9.5px">${acc.limitStatus === 'limit' ? '⛔ Limit tercapai' : acc.limitStatus === 'low' ? '⚠ Hampir limit' : showCatTag ? (getCategoryById(acc.categoryId)?.name || '') : ''}</span>
+        <span class="acc-info-label" style="font-size:9.5px">${locked ? '🔒 Terkunci (Limit 100%)' : acc.limitStatus === 'low' ? '⚠ Hampir limit' : showCatTag ? (getCategoryById(acc.categoryId)?.name || '') : ''}</span>
         <div class="acc-card-actions">
-          <button class="mini-btn btn-toggle-power" title="${loaded ? 'Tidurkan (hemat RAM)' : 'Buka akun'}">${loaded ? 'Tidur' : 'Buka'}</button>
+          <button class="mini-btn btn-toggle-power" title="${loaded ? 'Tidurkan (hemat RAM)' : locked ? 'Akun terkunci (Limit 100%)' : 'Buka akun'}">${loaded ? 'Tidur' : locked ? '🔒' : 'Buka'}</button>
           <button class="mini-btn btn-scan-now" title="Scan ulang Token & Weekly Limit sekarang">🔍</button>
           <button class="mini-btn btn-toggle-busy ${acc.manualBusy ? 'busy-on' : ''}" title="Kunci status Proses (tidak auto-tidur)">⚡</button>
           <button class="mini-btn btn-edit-token" title="Edit Akun / Kategori / Token">✎</button>
@@ -1437,7 +1486,18 @@ function renderSidebarListNow() {
 
     card.addEventListener('click', (e) => {
       if (e.target.closest('.mini-btn') || e.target.closest('.acc-select-cb')) return;
-      activeAccountId = acc.id;
+      if (locked && !loaded) {
+        if (!promptLockedAccountWarning(acc)) return;
+        selectActiveAccount(acc.id, true);
+        if (config.layoutMode === 'grid') {
+          const idxInScope = scoped.findIndex((a) => a.id === acc.id);
+          if (idxInScope >= 0) gridPage = Math.floor(idxInScope / getGridPageSize());
+        }
+        renderLayout();
+        loadSlotWebview(acc.id, false, true);
+        return;
+      }
+      selectActiveAccount(acc.id, true);
       if (config.layoutMode === 'grid') {
         const idxInScope = scoped.findIndex((a) => a.id === acc.id);
         if (idxInScope >= 0) gridPage = Math.floor(idxInScope / getGridPageSize());
@@ -1450,13 +1510,14 @@ function renderSidebarListNow() {
       if (loaded) {
         sleepSlotWebview(acc.id);
       } else {
-        activeAccountId = acc.id;
+        if (locked && !promptLockedAccountWarning(acc)) return;
+        selectActiveAccount(acc.id, true);
         if (config.layoutMode === 'grid') {
           const idxInScope = scoped.findIndex((a) => a.id === acc.id);
           if (idxInScope >= 0) gridPage = Math.floor(idxInScope / getGridPageSize());
         }
         renderLayout();
-        loadSlotWebview(acc.id);
+        loadSlotWebview(acc.id, false, locked);
       }
     });
 
@@ -1488,6 +1549,14 @@ function renderSidebarListNow() {
 
   el.accountList.appendChild(frag);
   updateBulkBarUI();
+
+  if (pendingScrollToActive) {
+    pendingScrollToActive = false;
+    const activeCard = el.accountList.querySelector(`.acc-card[data-id="${activeAccountId}"]`);
+    if (activeCard) {
+      activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
 }
 
 function renderLayout() {
@@ -1532,7 +1601,10 @@ function renderLayout() {
       }
     }
     if (isVisible && !isVpnBlocked()) {
-      loadSlotWebview(id);
+      const acc = getAccountById(id);
+      if (!isAccountLimitLocked(acc)) {
+        loadSlotWebview(id);
+      }
     }
   });
 
@@ -2107,7 +2179,16 @@ function bindEvents() {
       const target = scoped[Number(e.key) - 1];
       if (target) {
         e.preventDefault();
-        activeAccountId = target.id;
+        const slot = slots.get(target.id);
+        if (isAccountLimitLocked(target) && !slot?.webview) {
+          if (!promptLockedAccountWarning(target)) return;
+          selectActiveAccount(target.id, true);
+          config.layoutMode = 'tabs';
+          renderLayout();
+          loadSlotWebview(target.id, false, true);
+          return;
+        }
+        selectActiveAccount(target.id, true);
         config.layoutMode = 'tabs';
         renderLayout();
       }
@@ -2115,7 +2196,16 @@ function bindEvents() {
       const target = scoped[9];
       if (target) {
         e.preventDefault();
-        activeAccountId = target.id;
+        const slot = slots.get(target.id);
+        if (isAccountLimitLocked(target) && !slot?.webview) {
+          if (!promptLockedAccountWarning(target)) return;
+          selectActiveAccount(target.id, true);
+          config.layoutMode = 'tabs';
+          renderLayout();
+          loadSlotWebview(target.id, false, true);
+          return;
+        }
+        selectActiveAccount(target.id, true);
         config.layoutMode = 'tabs';
         renderLayout();
       }
@@ -2131,9 +2221,11 @@ async function init() {
 
   const scoped = getScopedAccounts();
   if (scoped.length > 0) {
-    activeAccountId = scoped[0].id;
+    const firstUnlocked = scoped.find((a) => !isAccountLimitLocked(a)) || scoped[0];
+    selectActiveAccount(firstUnlocked.id, true);
   } else if (config.accounts.length > 0) {
-    activeAccountId = config.accounts[0].id;
+    const firstUnlocked = config.accounts.find((a) => !isAccountLimitLocked(a)) || config.accounts[0];
+    selectActiveAccount(firstUnlocked.id, true);
   }
 
   syncSlotsWithAccounts();

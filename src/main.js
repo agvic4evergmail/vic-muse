@@ -65,7 +65,8 @@ function getDefaultConfig() {
     vpnGuard: false,
     homeIp: null,
     autoLoadAll: false,
-    maxActiveTabs: 10, // Optimized for up to 10 simultaneous active accounts
+    maxActiveTabs: 4, // Strictly keep max 4 active accounts simultaneously for smooth performance
+    poolDefaultVersion: 4,
     autoSleepEnabled: true, // Auto-sleep oldest idle tab when exceeding maxActiveTabs
     liteMode: true, // Block heavy 3rd-party trackers & throttle hidden tabs
     sidebarOpen: true,
@@ -169,10 +170,16 @@ function loadConfig() {
 
       const maxId = normalizedAccounts.reduce((max, a) => Math.max(max, a.id), 0);
       const nextAccountId = Math.max(Number(parsed.nextAccountId) || 0, maxId + 1);
+      const migratedMaxActiveTabs =
+        parsed.poolDefaultVersion === 4 && parsed.maxActiveTabs !== undefined
+          ? parsed.maxActiveTabs
+          : 4;
 
       return {
         ...defaults,
         ...parsed,
+        maxActiveTabs: migratedMaxActiveTabs,
+        poolDefaultVersion: 4,
         categories,
         activeCategoryId,
         nextCategoryId,
