@@ -29,6 +29,7 @@ let lastUpdateInfo = null;
 let vpnGuardBypassed = false;
 let toastTimer = null;
 let sidebarFilter = 'all';
+let sidebarSort = 'default';
 let sidebarSearch = '';
 let editingTokenAccountId = null;
 let saveConfigTimer = null;
@@ -54,8 +55,10 @@ const el = {
   deleteCategoryBtn: document.getElementById('deleteCategoryBtn'),
   categoryMetaInfo: document.getElementById('categoryMetaInfo'),
   accountSearchInput: document.getElementById('accountSearchInput'),
+  accountSortSelect: document.getElementById('accountSortSelect'),
   sidebarFilters: document.getElementById('sidebarFilters'),
   cntAll: document.getElementById('cntAll'),
+  cntAvailable: document.getElementById('cntAvailable'),
   cntActive: document.getElementById('cntActive'),
   cntBusy: document.getElementById('cntBusy'),
   cntSleeping: document.getElementById('cntSleeping'),
@@ -307,22 +310,57 @@ function getFilteredSidebarAccounts() {
   const scoped = getScopedAccounts();
   const q = sidebarSearch.trim().toLowerCase();
 
-  return scoped.filter((acc, idx) => {
+  const filtered = scoped.filter((acc, idx) => {
     const slot = slots.get(acc.id);
     const loaded = Boolean(slot?.webview);
     const busy = isAccountBusy(acc.id);
+    const locked = isAccountLimitLocked(acc);
 
+    if (sidebarFilter === 'available' && locked) return false;
     if (sidebarFilter === 'active' && !loaded) return false;
     if (sidebarFilter === 'busy' && !busy) return false;
     if (sidebarFilter === 'sleeping' && loaded) return false;
-    if (sidebarFilter === 'limit' && acc.limitStatus !== 'limit') return false;
+    if (sidebarFilter === 'limit' && !locked) return false;
 
     if (q) {
       const catName = getCategoryById(acc.categoryId)?.name || '';
-      const hay = `${idx + 1} ${acc.name} ${catName} ${acc.tokenText || ''} ${acc.limitText || ''}`.toLowerCase();
+      const hay = `${idx + 1} ${acc.name} ${catName} ${acc.tokenText || ''} ${acc.limitText || ''} ${acc.weeklyLimitUntil || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
+  });
+
+  if (sidebarSort === 'default') return filtered;
+
+  const getUsageSortVal = (acc, unknownFallback) => {
+    if (acc.weeklyUsedPercent !== null && acc.weeklyUsedPercent !== undefined) {
+      return Number(acc.weeklyUsedPercent);
+    }
+    if (acc.limitStatus === 'limit') return 100;
+    if (acc.limitStatus === 'low') return 85;
+    return unknownFallback;
+  };
+
+  return [...filtered].sort((a, b) => {
+    if (sidebarSort === 'usage-asc') {
+      return getUsageSortVal(a, 999) - getUsageSortVal(b, 999);
+    }
+    if (sidebarSort === 'usage-desc') {
+      return getUsageSortVal(b, -1) - getUsageSortVal(a, -1);
+    }
+    if (sidebarSort === 'available-first') {
+      const la = isAccountLimitLocked(a) ? 1 : 0;
+      const lb = isAccountLimitLocked(b) ? 1 : 0;
+      if (la !== lb) return la - lb;
+      return getUsageSortVal(a, 999) - getUsageSortVal(b, 999);
+    }
+    if (sidebarSort === 'limit-first') {
+      const la = isAccountLimitLocked(a) ? 0 : 1;
+      const lb = isAccountLimitLocked(b) ? 0 : 1;
+      if (la !== lb) return la - lb;
+      return getUsageSortVal(b, -1) - getUsageSortVal(a, -1);
+    }
+    return 0;
   });
 }
 
@@ -912,20 +950,35 @@ function createSlotElement(account, displayIndex) {
     renderLayout();
   });
 
+  const clearCacheBtn = document.createElement('button');
+  clearCacheBtn.className = 'slot-btn';
+  clearCacheBtn.title = `Clear Cache ${account.name} (hemat RAM, tanpa logout)`;
+  clearCacheBtn.textContent = '🧹';
+  clearCacheBtn.addEventListener('click', async () => {
+    const acc = getAccountById(account.id);
+    await window.vicMuse.clearCache([account.id]);
+    const s = slots.get(account.id);
+    if (s?.webview) s.webview.reload();
+    showToast(`🧹 Cache ${acc?.name || 'akun'} dibersihkan (tetap login).`);
+    refreshPerformance();
+  });
+
   const clearBtn = document.createElement('button');
   clearBtn.className = 'slot-btn danger';
-  clearBtn.title = `Logout & hapus sesi ${account.name}`;
-  clearBtn.textContent = '⏻';
+  clearBtn.title = `Clear Cache & Cookies ${account.name} (Logout & Reset Sesi)`;
+  clearBtn.textContent = '🍪';
   clearBtn.addEventListener('click', async () => {
     const acc = getAccountById(account.id);
-    const ok = window.confirm(`Logout dan hapus cookies untuk ${acc?.name || 'akun ini'}?`);
+    const ok = window.confirm(
+      `Clear Cache & Cookies untuk ${acc?.name || 'akun ini'}?\n(Sesi login akun ini akan di-logout & dibersihkan total.)`
+    );
     if (!ok) return;
     await window.vicMuse.clearSession(account.id);
     const s = slots.get(account.id);
     if (s?.webview && acc) {
       s.webview.loadURL(getAccountStartUrl(acc));
     }
-    showToast(`Sesi ${acc?.name || 'akun'} berhasil direset.`);
+    showToast(`🍪 Cache & Cookies ${acc?.name || 'akun'} berhasil dibersihkan.`);
   });
 
   toolbar.append(
@@ -937,8 +990,9 @@ function createSlotElement(account, displayIndex) {
     urlInput,
     busyBtn,
     sleepBtn,
-    maxBtn,
-    clearBtn
+    clearCacheBtn,
+    clearBtn,
+    maxBtn
   );
 
   const body = document.createElement('div');
@@ -1390,6 +1444,7 @@ function renderSidebarList() {
 function renderSidebarListNow() {
   const scoped = getScopedAccounts();
 
+  let cAvailable = 0;
   let cActive = 0;
   let cBusy = 0;
   let cSleeping = 0;
@@ -1399,13 +1454,16 @@ function renderSidebarListNow() {
     const slot = slots.get(acc.id);
     const loaded = Boolean(slot?.webview);
     const busy = isAccountBusy(acc.id);
+    const locked = isAccountLimitLocked(acc);
     if (loaded) cActive++;
     else cSleeping++;
     if (busy) cBusy++;
-    if (acc.limitStatus === 'limit') cLimit++;
+    if (locked) cLimit++;
+    else cAvailable++;
   });
 
   el.cntAll.textContent = String(scoped.length);
+  el.cntAvailable.textContent = String(cAvailable);
   el.cntActive.textContent = String(cActive);
   el.cntBusy.textContent = String(cBusy);
   el.cntSleeping.textContent = String(cSleeping);
@@ -1993,9 +2051,14 @@ function bindEvents() {
   el.renameCategoryBtn.addEventListener('click', handleRenameCategory);
   el.deleteCategoryBtn.addEventListener('click', handleDeleteCategory);
 
-  // Search & Filter
+  // Search, Sort & Filter
   el.accountSearchInput.addEventListener('input', () => {
     sidebarSearch = el.accountSearchInput.value;
+    renderSidebarList();
+  });
+
+  el.accountSortSelect.addEventListener('change', () => {
+    sidebarSort = el.accountSortSelect.value;
     renderSidebarList();
   });
 

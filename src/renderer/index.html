@@ -135,13 +135,21 @@
           <div id="categoryMetaInfo" class="category-meta-info">Maksimal 10 akun per kategori</div>
         </div>
 
-        <!-- Search & Filter -->
+        <!-- Search & Sort -->
         <div class="sidebar-search-wrap">
           <input id="accountSearchInput" type="text" class="sidebar-search" placeholder="Cari akun, token, atau limit..." />
+          <select id="accountSortSelect" class="sidebar-sort-select" title="Urutkan akun berdasarkan persen usage atau status limit">
+            <option value="default">Urut: Default</option>
+            <option value="usage-asc">Usage: Terendah (0% → 100%)</option>
+            <option value="usage-desc">Usage: Tertinggi (100% → 0%)</option>
+            <option value="available-first">Status: Siap Pakai Dulu</option>
+            <option value="limit-first">Status: Limit Dulu</option>
+          </select>
         </div>
 
         <div id="sidebarFilters" class="sidebar-filters">
           <button class="filter-chip active" data-filter="all">Semua <span id="cntAll">10</span></button>
+          <button class="filter-chip" data-filter="available">Siap <span id="cntAvailable">10</span></button>
           <button class="filter-chip" data-filter="active">Aktif <span id="cntActive">0</span></button>
           <button class="filter-chip" data-filter="busy">Proses <span id="cntBusy">0</span></button>
           <button class="filter-chip" data-filter="sleeping">Tidur <span id="cntSleeping">10</span></button>
