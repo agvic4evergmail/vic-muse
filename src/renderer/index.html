@@ -138,8 +138,10 @@
         <!-- Search & Sort -->
         <div class="sidebar-search-wrap">
           <input id="accountSearchInput" type="text" class="sidebar-search" placeholder="Cari akun, token, atau limit..." />
-          <select id="accountSortSelect" class="sidebar-sort-select" title="Urutkan akun berdasarkan persen usage atau status limit">
+          <select id="accountSortSelect" class="sidebar-sort-select" title="Urutkan akun berdasarkan token, persen usage, atau status limit">
             <option value="default">Urut: Default</option>
+            <option value="token-desc">Token: Terbanyak (30B → 0)</option>
+            <option value="token-asc">Token: Tersedikit (0 → 30B)</option>
             <option value="usage-asc">Usage: Terendah (0% → 100%)</option>
             <option value="usage-desc">Usage: Tertinggi (100% → 0%)</option>
             <option value="available-first">Status: Siap Pakai Dulu</option>
@@ -150,6 +152,7 @@
         <div id="sidebarFilters" class="sidebar-filters">
           <button class="filter-chip active" data-filter="all">Semua <span id="cntAll">10</span></button>
           <button class="filter-chip" data-filter="available">Siap <span id="cntAvailable">10</span></button>
+          <button class="filter-chip" data-filter="has-token">Ada Token <span id="cntToken">0</span></button>
           <button class="filter-chip" data-filter="active">Aktif <span id="cntActive">0</span></button>
           <button class="filter-chip" data-filter="busy">Proses <span id="cntBusy">0</span></button>
           <button class="filter-chip" data-filter="sleeping">Tidur <span id="cntSleeping">10</span></button>

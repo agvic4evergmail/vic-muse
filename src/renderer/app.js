@@ -59,6 +59,7 @@ const el = {
   sidebarFilters: document.getElementById('sidebarFilters'),
   cntAll: document.getElementById('cntAll'),
   cntAvailable: document.getElementById('cntAvailable'),
+  cntToken: document.getElementById('cntToken'),
   cntActive: document.getElementById('cntActive'),
   cntBusy: document.getElementById('cntBusy'),
   cntSleeping: document.getElementById('cntSleeping'),
@@ -306,6 +307,27 @@ function getScopedAccounts() {
   return getAccountsInCategory(config.activeCategoryId);
 }
 
+function parseTokenAmount(raw) {
+  if (!raw) return null;
+  const str = String(raw).trim();
+  const m = str.match(/(\d+(?:[.,]\d+)?)\s*(billion|b|million|m|thousand|k)?/i);
+  if (!m) return null;
+  let numStr = m[1];
+  const unit = (m[2] || '').toLowerCase();
+  if (unit) {
+    numStr = numStr.replace(',', '.');
+  } else {
+    // Plain number like 1,000,000
+    numStr = numStr.replace(/,/g, '');
+  }
+  const base = parseFloat(numStr);
+  if (Number.isNaN(base)) return null;
+  if (unit === 'b' || unit === 'billion') return base * 1e9;
+  if (unit === 'm' || unit === 'million') return base * 1e6;
+  if (unit === 'k' || unit === 'thousand') return base * 1e3;
+  return base;
+}
+
 function getFilteredSidebarAccounts() {
   const scoped = getScopedAccounts();
   const q = sidebarSearch.trim().toLowerCase();
@@ -315,8 +337,10 @@ function getFilteredSidebarAccounts() {
     const loaded = Boolean(slot?.webview);
     const busy = isAccountBusy(acc.id);
     const locked = isAccountLimitLocked(acc);
+    const tokenNum = parseTokenAmount(acc.tokenText);
 
     if (sidebarFilter === 'available' && locked) return false;
+    if (sidebarFilter === 'has-token' && !(tokenNum !== null && tokenNum > 0)) return false;
     if (sidebarFilter === 'active' && !loaded) return false;
     if (sidebarFilter === 'busy' && !busy) return false;
     if (sidebarFilter === 'sleeping' && loaded) return false;
@@ -342,6 +366,16 @@ function getFilteredSidebarAccounts() {
   };
 
   return [...filtered].sort((a, b) => {
+    if (sidebarSort === 'token-desc') {
+      const ta = parseTokenAmount(a.tokenText);
+      const tb = parseTokenAmount(b.tokenText);
+      return (tb === null ? -1 : tb) - (ta === null ? -1 : ta);
+    }
+    if (sidebarSort === 'token-asc') {
+      const ta = parseTokenAmount(a.tokenText);
+      const tb = parseTokenAmount(b.tokenText);
+      return (ta === null ? Number.MAX_SAFE_INTEGER : ta) - (tb === null ? Number.MAX_SAFE_INTEGER : tb);
+    }
     if (sidebarSort === 'usage-asc') {
       return getUsageSortVal(a, 999) - getUsageSortVal(b, 999);
     }
@@ -1445,6 +1479,7 @@ function renderSidebarListNow() {
   const scoped = getScopedAccounts();
 
   let cAvailable = 0;
+  let cToken = 0;
   let cActive = 0;
   let cBusy = 0;
   let cSleeping = 0;
@@ -1455,15 +1490,18 @@ function renderSidebarListNow() {
     const loaded = Boolean(slot?.webview);
     const busy = isAccountBusy(acc.id);
     const locked = isAccountLimitLocked(acc);
+    const tokenNum = parseTokenAmount(acc.tokenText);
     if (loaded) cActive++;
     else cSleeping++;
     if (busy) cBusy++;
     if (locked) cLimit++;
     else cAvailable++;
+    if (tokenNum !== null && tokenNum > 0) cToken++;
   });
 
   el.cntAll.textContent = String(scoped.length);
   el.cntAvailable.textContent = String(cAvailable);
+  el.cntToken.textContent = String(cToken);
   el.cntActive.textContent = String(cActive);
   el.cntBusy.textContent = String(cBusy);
   el.cntSleeping.textContent = String(cSleeping);
